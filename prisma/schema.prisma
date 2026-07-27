@@ -1,0 +1,504 @@
+// ============================================================================
+// ExamMaster AI — Prisma Schema
+// ----------------------------------------------------------------------------
+// Database: SQLite (local dev). To switch to PostgreSQL later, change the
+// datasource `provider` to "postgresql", set DATABASE_URL to a Postgres URL,
+// and (optionally) convert the documented string fields to native enums and
+// the Json list fields to native String[] arrays. The application code does
+// not need to change.
+//
+// SQLite constraints honored here:
+//   * No `enum` types  -> we use String fields with allowed values documented
+//   * No scalar lists  -> we use Json fields for arrays (options, synonyms...)
+// ============================================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ----------------------------------------------------------------------------
+// AUTH (NextAuth Prisma adapter models + app user profile)
+// ----------------------------------------------------------------------------
+
+model User {
+  id             String    @id @default(cuid())
+  name           String?
+  email          String    @unique
+  emailVerified  DateTime?
+  image          String?
+  hashedPassword String? // for Credentials provider (bcrypt)
+  role           String    @default("USER") // USER | ADMIN
+
+  // Profile / goals
+  targetExam         String? // e.g. "SSC CGL", "RRB NTPC", "IBPS PO"
+  examDate           DateTime?
+  dailyGoalMinutes   Int       @default(60)
+  weeklyGoalMinutes  Int       @default(420)
+  languagePreference String    @default("en") // en | ta | hi
+
+  // Gamification
+  xp            Int       @default(0)
+  level         Int       @default(1)
+  currentStreak Int       @default(0)
+  longestStreak Int       @default(0)
+  lastStudyDate DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  accounts         Account[]
+  sessions         Session[]
+  notes            Note[]
+  vocabularyWords  VocabularyWord[]
+  reviewLogs       ReviewLog[]
+  quizzes          Quiz[]
+  questions        Question[]
+  quizAttempts     QuizAttempt[]
+  revisionSessions RevisionSession[]
+  bookmarks        Bookmark[]
+  userAchievements UserAchievement[]
+  studySessions    StudySession[]
+  dailyStats       DailyStat[]
+  reasoningAttempts  ReasoningAttempt[]
+  reasoningAbilities ReasoningAbility[]
+  dailySubjectProgress DailySubjectProgress[]
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+// ----------------------------------------------------------------------------
+// CONTENT: Subjects, Notes, AI-Extracted Items
+// ----------------------------------------------------------------------------
+
+model Subject {
+  id          String  @id @default(cuid())
+  name        String  @unique
+  slug        String  @unique
+  description String?
+  icon        String? // lucide icon name
+  color       String? // tailwind/hex accent
+  order       Int     @default(0)
+  isActive    Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  notes           Note[]
+  vocabularyWords VocabularyWord[]
+  quizzes         Quiz[]
+  questions       Question[]
+  revisionSessions RevisionSession[]
+  dailyProgress    DailySubjectProgress[]
+}
+
+model Note {
+  id        String  @id @default(cuid())
+  userId    String
+  subjectId String
+  title     String
+  content   String // extracted/plain text (editable)
+
+  sourceType       String  @default("TEXT") // TEXT | PDF | DOCX | TXT
+  originalFileName String?
+  fileSizeBytes    Int?
+  storedFilePath   String? // relative path under /uploads
+
+  extractionStatus String @default("PENDING") // PENDING | PROCESSING | DONE | FAILED
+  extractionError  String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user            User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subject         Subject          @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  extractedItems  ExtractedItem[]
+  vocabularyWords VocabularyWord[]
+  questions       Question[]
+  bookmarks       Bookmark[]
+
+  @@index([userId])
+  @@index([subjectId])
+}
+
+model ExtractedItem {
+  id      String @id @default(cuid())
+  noteId  String
+  type    String // FACT | DATE | NAME | DEFINITION | CONCEPT | FORMULA | EXAM_INFO
+  term    String? // the key (e.g. word being defined, name, formula label)
+  content String // the value / fact / definition text
+  context String? // surrounding sentence for reference
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  note      Note       @relation(fields: [noteId], references: [id], onDelete: Cascade)
+  bookmarks Bookmark[]
+
+  @@index([noteId])
+  @@index([type])
+}
+
+// ----------------------------------------------------------------------------
+// VOCABULARY + Spaced Repetition (SM-2)
+// ----------------------------------------------------------------------------
+
+model VocabularyWord {
+  id        String  @id @default(cuid())
+  userId    String
+  subjectId String?
+  noteId    String?
+
+  word           String
+  meaning        String
+  pronunciation  String?
+  partOfSpeech   String?
+  rootWord       String?
+  synonyms       Json? // string[]
+  antonyms       Json? // string[]
+  exampleSentence String?
+  memoryTrick    String?
+  tamilMeaning   String?
+  hindiMeaning   String?
+
+  // SM-2 spaced repetition state
+  easeFactor   Float    @default(2.5)
+  intervalDays Int      @default(0)
+  repetitions  Int      @default(0)
+  lapses       Int      @default(0)
+  nextReviewAt DateTime @default(now())
+  lastReviewedAt DateTime?
+
+  // Stats (used to surface wrong words more often)
+  timesSeen    Int @default(0)
+  timesCorrect Int @default(0)
+  timesWrong   Int @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subject    Subject?    @relation(fields: [subjectId], references: [id], onDelete: SetNull)
+  note       Note?       @relation(fields: [noteId], references: [id], onDelete: SetNull)
+  reviewLogs ReviewLog[]
+  bookmarks  Bookmark[]
+
+  @@index([userId])
+  @@index([nextReviewAt])
+}
+
+model ReviewLog {
+  id               String   @id @default(cuid())
+  vocabularyWordId String
+  userId           String
+  quality          Int // 0-5 SM-2 recall grade
+  wasCorrect       Boolean
+  reviewedAt       DateTime @default(now())
+
+  vocabularyWord VocabularyWord @relation(fields: [vocabularyWordId], references: [id], onDelete: Cascade)
+  user           User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([vocabularyWordId])
+}
+
+// ----------------------------------------------------------------------------
+// QUIZ ENGINE
+// ----------------------------------------------------------------------------
+
+model Quiz {
+  id        String  @id @default(cuid())
+  userId    String
+  subjectId String?
+  title     String
+  difficulty String @default("MEDIUM") // EASY | MEDIUM | HARD | EXAM
+  numQuestions Int   @default(10)
+  sourceNoteIds Json? // string[] of Note ids used to generate
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subject   Subject?      @relation(fields: [subjectId], references: [id], onDelete: SetNull)
+  questions Question[]
+  attempts  QuizAttempt[]
+
+  @@index([userId])
+}
+
+model Question {
+  id        String  @id @default(cuid())
+  quizId    String?
+  subjectId String?
+  noteId    String?
+  userId    String?
+
+  type       String // MCQ | FACT | CONCEPT | VOCAB | CHRONOLOGY | ASSERTION_REASON | FORMULA
+  difficulty String @default("MEDIUM") // EASY | MEDIUM | HARD | EXAM
+  text       String
+  options    Json // string[] (exactly 4)
+  correctIndex Int // 0-3
+
+  // Explanation engine
+  explanation     String?
+  relatedConcept  String?
+  additionalFacts String?
+  memoryTrick     String?
+  commonMistakes  String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  quiz      Quiz?           @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  subject   Subject?        @relation(fields: [subjectId], references: [id], onDelete: SetNull)
+  note      Note?           @relation(fields: [noteId], references: [id], onDelete: SetNull)
+  user      User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
+  answers   AttemptAnswer[]
+  bookmarks Bookmark[]
+
+  @@index([quizId])
+  @@index([subjectId])
+}
+
+model QuizAttempt {
+  id             String    @id @default(cuid())
+  userId         String
+  quizId         String
+  totalQuestions Int
+  correctCount   Int       @default(0)
+  accuracy       Float     @default(0)
+  timeSpentSeconds Int     @default(0)
+  startedAt      DateTime  @default(now())
+  completedAt    DateTime?
+
+  user    User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  quiz    Quiz            @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  answers AttemptAnswer[]
+
+  @@index([userId])
+  @@index([quizId])
+}
+
+model AttemptAnswer {
+  id               String  @id @default(cuid())
+  attemptId        String
+  questionId       String
+  selectedIndex    Int? // null = skipped
+  isCorrect        Boolean @default(false)
+  timeSpentSeconds Int     @default(0)
+
+  attempt  QuizAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  question Question    @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@index([attemptId])
+}
+
+// ----------------------------------------------------------------------------
+// REVISION
+// ----------------------------------------------------------------------------
+
+model RevisionSession {
+  id        String  @id @default(cuid())
+  userId    String
+  subjectId String?
+  type      String // DAILY | WEEKLY | MONTHLY | WEAK_AREA | VOCABULARY | FLASHCARD | RAPID
+  status    String  @default("PENDING") // PENDING | IN_PROGRESS | COMPLETED
+  itemCount      Int @default(0)
+  completedCount Int @default(0)
+
+  scheduledFor DateTime  @default(now())
+  startedAt    DateTime?
+  completedAt  DateTime?
+
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subject Subject? @relation(fields: [subjectId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+}
+
+// ----------------------------------------------------------------------------
+// BOOKMARKS (polymorphic-lite: a type + optional typed FKs)
+// ----------------------------------------------------------------------------
+
+model Bookmark {
+  id     String @id @default(cuid())
+  userId String
+  type   String // QUESTION | WORD | NOTE | CONCEPT | EXPLANATION
+  note   String? // optional personal note
+
+  questionId       String?
+  noteRefId        String?
+  vocabularyWordId String?
+  extractedItemId  String?
+
+  createdAt DateTime @default(now())
+
+  user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  question       Question?       @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  noteRef        Note?           @relation(fields: [noteRefId], references: [id], onDelete: Cascade)
+  vocabularyWord VocabularyWord? @relation(fields: [vocabularyWordId], references: [id], onDelete: Cascade)
+  extractedItem  ExtractedItem?  @relation(fields: [extractedItemId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+// ----------------------------------------------------------------------------
+// GAMIFICATION
+// ----------------------------------------------------------------------------
+
+model Achievement {
+  id          String  @id @default(cuid())
+  code        String  @unique // e.g. FIRST_QUIZ, STREAK_7, WORDS_100
+  name        String
+  description String
+  icon        String?
+  category    String  @default("GENERAL") // GENERAL | STREAK | QUIZ | VOCAB | STUDY
+  xpReward    Int     @default(0)
+  criteria    Json? // machine-checkable rule, e.g. { "metric": "streak", "gte": 7 }
+
+  userAchievements UserAchievement[]
+}
+
+model UserAchievement {
+  id            String   @id @default(cuid())
+  userId        String
+  achievementId String
+  progress      Int      @default(0)
+  earnedAt      DateTime?
+
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  achievement Achievement @relation(fields: [achievementId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, achievementId])
+}
+
+// ----------------------------------------------------------------------------
+// STUDY TIME / ANALYTICS AGGREGATES
+// ----------------------------------------------------------------------------
+
+model StudySession {
+  id              String   @id @default(cuid())
+  userId          String
+  activity        String // QUIZ | VOCAB | REVISION | NOTES | READING
+  durationSeconds Int      @default(0)
+  startedAt       DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model DailyStat {
+  id               String   @id @default(cuid())
+  userId           String
+  date             DateTime // normalized to midnight (local day)
+  studySeconds     Int      @default(0)
+  questionsAnswered Int     @default(0)
+  correctAnswers   Int      @default(0)
+  wordsLearned     Int      @default(0)
+  xpEarned         Int      @default(0)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, date])
+  @@index([userId])
+}
+
+// ----------------------------------------------------------------------------
+// REASONING ENGINE — only seeds + outcomes are stored (questions are generated,
+// never persisted as content). A seed reproduces the exact question; the server
+// re-derives the correct answer from it (never trusts the client).
+// ----------------------------------------------------------------------------
+
+model ReasoningAttempt {
+  id          String   @id @default(cuid())
+  userId      String
+  generatorId String // e.g. "nv.paperfold.punch"
+  seed        Int // reproduces the exact instance
+  topic       String
+  level       String
+  difficultyB Float    @default(0) // predicted difficulty at serve time
+  selectedId  String? // chosen option id (null = skipped)
+  correctId   String // re-derived server-side from the seed
+  isCorrect   Boolean
+  timeMs      Int      @default(0)
+  createdAt   DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, topic])
+  @@index([userId, createdAt])
+  @@index([generatorId])
+}
+
+model ReasoningAbility {
+  id        String   @id @default(cuid())
+  userId    String
+  topic     String
+  theta     Float    @default(0) // ability estimate (logit scale)
+  attempts  Int      @default(0)
+  correct   Int      @default(0)
+  lastSeen  DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, topic])
+  @@index([userId])
+}
+
+// ----------------------------------------------------------------------------
+// DAILY GOALS (Subject Progress)
+// ----------------------------------------------------------------------------
+
+model DailySubjectProgress {
+  id        String   @id @default(cuid())
+  userId    String
+  subjectId String
+  date      DateTime // normalized to midnight local time
+  completed Boolean  @default(false)
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subject   Subject  @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, subjectId, date])
+  @@index([userId, date])
+}

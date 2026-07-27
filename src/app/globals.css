@@ -1,0 +1,290 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    /* Light theme — kept refined for users who toggle to light */
+    --background: 240 30% 99%;
+    --foreground: 224 47% 9%;
+    --card: 0 0% 100%;
+    --card-foreground: 224 47% 9%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 224 47% 9%;
+    --primary: 240 6% 12%;          /* near-black accent for light mode */
+    --primary-foreground: 40 30% 97%;
+    --secondary: 240 20% 96%;
+    --secondary-foreground: 222 47% 11%;
+    --muted: 240 20% 96%;
+    --muted-foreground: 215 14% 46%;
+    --accent: 240 8% 93%;
+    --accent-foreground: 240 6% 12%;
+    --destructive: 0 84% 60%;
+    --destructive-foreground: 210 40% 98%;
+    --border: 240 16% 90%;
+    --input: 240 16% 90%;
+    --ring: 240 6% 22%;
+    --radius: 0.9rem;
+
+    /* Glass + ambient (light) — monochrome */
+    --glass-bg: 255 255 255;
+    --glass-opacity: 0.7;
+    --glass-border: 255 255 255;
+    --glow-1: 240 8% 58%;
+    --glow-2: 40 18% 70%;
+  }
+
+  .dark {
+    /* Deep navy/black premium dark glass */
+    --background: 230 35% 5%;
+    --foreground: 213 31% 95%;
+    --card: 229 28% 11%;
+    --card-foreground: 213 31% 95%;
+    --popover: 229 30% 9%;
+    --popover-foreground: 213 31% 95%;
+    --primary: 40 30% 92%;          /* champagne near-white accent */
+    --primary-foreground: 230 35% 7%;
+    --secondary: 229 22% 16%;
+    --secondary-foreground: 213 31% 95%;
+    --muted: 229 20% 15%;
+    --muted-foreground: 218 12% 60%;
+    --accent: 230 16% 20%;          /* neutral graphite hover */
+    --accent-foreground: 40 24% 92%;
+    --destructive: 0 70% 55%;
+    --destructive-foreground: 210 40% 98%;
+    --border: 230 18% 18%;
+    --input: 230 18% 18%;
+    --ring: 40 24% 84%;
+
+    /* Glass + ambient (dark) — monochrome moonlight */
+    --glass-bg: 20 22 30;
+    --glass-opacity: 0.55;
+    --glass-border: 220 224 235;
+    --glow-1: 40 28% 88%;
+    --glow-2: 220 10% 66%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    background-image: linear-gradient(to bottom, hsl(var(--background) / 0.85), hsl(var(--background) / 0.85)), url('/bg.webp');
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+    background-attachment: fixed;
+    @apply text-foreground;
+    font-feature-settings: "rlig" 1, "calt" 1;
+  }
+}
+
+@layer components {
+  /* ─────────────────────────────────────────────────────────────
+     DRAMATIC AMBIENT BACKGROUND — animated aurora mesh + fine grid
+     Drop <div class="aurora-bg" /> as a fixed, -z layer.
+     ───────────────────────────────────────────────────────────── */
+  .aurora-bg {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+  }
+  .aurora-bg::before {
+    /* Faint hairline grid that fades toward the edges */
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-image:
+      linear-gradient(to right, hsl(var(--foreground) / 0.045) 1px, transparent 1px),
+      linear-gradient(to bottom, hsl(var(--foreground) / 0.045) 1px, transparent 1px);
+    background-size: 46px 46px;
+    -webkit-mask-image: radial-gradient(ellipse 100% 80% at 50% 0%, #000 40%, transparent 100%);
+    mask-image: radial-gradient(ellipse 100% 80% at 50% 0%, #000 40%, transparent 100%);
+  }
+
+  .aurora-blob {
+    position: absolute;
+    border-radius: 9999px;
+    filter: blur(64px);
+    opacity: 0.5;
+    will-change: transform;
+    transform: translateZ(0);
+  }
+  .dark .aurora-blob {
+    opacity: 0.4;
+  }
+
+  /* Frosted glass panel — translucent surface + blur + hairline border */
+  .glass {
+    background-color: rgb(var(--glass-bg) / var(--glass-opacity));
+    -webkit-backdrop-filter: blur(10px) saturate(135%);
+    backdrop-filter: blur(10px) saturate(135%);
+    border: 1px solid rgb(var(--glass-border) / 0.12);
+    box-shadow:
+      0 1px 0 0 rgb(var(--glass-border) / 0.08) inset,
+      0 8px 30px -12px rgb(0 0 0 / 0.5);
+  }
+
+  /* Slightly heavier glass for nav / topbar surfaces */
+  .glass-panel {
+    background-color: rgb(var(--glass-bg) / calc(var(--glass-opacity) + 0.14));
+    -webkit-backdrop-filter: blur(12px) saturate(140%);
+    backdrop-filter: blur(12px) saturate(140%);
+    border: 1px solid rgb(var(--glass-border) / 0.1);
+  }
+
+  /* Hover-lift glass card used across the app */
+  .glass-card {
+    @apply glass rounded-2xl transition-all duration-300;
+  }
+  .glass-card:hover {
+    border-color: rgb(var(--glass-border) / 0.22);
+    box-shadow:
+      0 1px 0 0 rgb(var(--glass-border) / 0.12) inset,
+      0 18px 50px -16px hsl(var(--primary) / 0.35);
+    transform: translateY(-2px);
+  }
+
+  /* Soft monochrome gradient text for headlines */
+  .text-gradient {
+    @apply bg-clip-text text-transparent;
+    background-image: linear-gradient(
+      120deg,
+      hsl(var(--foreground)),
+      hsl(var(--muted-foreground))
+    );
+  }
+
+  /* Animated, panning silver-sheen text for hero moments */
+  .text-gradient-animated {
+    @apply bg-clip-text text-transparent;
+    background-image: linear-gradient(
+      110deg,
+      hsl(var(--muted-foreground)),
+      hsl(var(--foreground)),
+      hsl(0 0% 100%),
+      hsl(var(--foreground)),
+      hsl(var(--muted-foreground))
+    );
+    background-size: 220% auto;
+    animation: gradient-pan 6s linear infinite;
+  }
+
+  /* Premium card: glass + conic sheen border that appears on hover */
+  .premium-card {
+    @apply glass relative overflow-hidden rounded-2xl transition-all duration-300;
+  }
+  .premium-card::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1px;
+    background: linear-gradient(
+      130deg,
+      hsl(0 0% 100% / 0.35),
+      transparent 35%,
+      transparent 65%,
+      hsl(0 0% 100% / 0.28)
+    );
+    -webkit-mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    opacity: 0;
+    transition: opacity 0.35s ease;
+    pointer-events: none;
+  }
+  .premium-card:hover::before {
+    opacity: 1;
+  }
+  .premium-card:hover {
+    transform: translateY(-3px);
+    box-shadow:
+      0 1px 0 0 rgb(var(--glass-border) / 0.14) inset,
+      0 24px 60px -18px hsl(var(--primary) / 0.5);
+  }
+
+  /* Sliding pill behind the active tab — black glass, white hairline */
+  .tab-indicator {
+    background: linear-gradient(
+      180deg,
+      hsl(0 0% 100% / 0.1),
+      hsl(0 0% 100% / 0.03)
+    );
+    box-shadow:
+      0 1px 0 0 hsl(0 0% 100% / 0.12) inset,
+      0 8px 22px -10px hsl(0 0% 0% / 0.7),
+      0 0 0 1px hsl(0 0% 100% / 0.14);
+  }
+
+  /* Sweeping shine — attach to a group and add .shine-on-hover child */
+  .shine-on-hover {
+    position: relative;
+    overflow: hidden;
+  }
+  .shine-on-hover::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    transform: translateX(-120%);
+    background: linear-gradient(
+      110deg,
+      transparent 30%,
+      hsl(0 0% 100% / 0.14) 50%,
+      transparent 70%
+    );
+    transition: transform 0.7s ease;
+  }
+  .group:hover .shine-on-hover::after,
+  .shine-on-hover:hover::after {
+    transform: translateX(120%);
+  }
+
+  /* Subtle animated glow ring for focal CTAs */
+  .glow-ring {
+    box-shadow:
+      0 0 0 1px hsl(var(--primary) / 0.35),
+      0 0 24px -4px hsl(var(--primary) / 0.55);
+  }
+
+  /* Ambient glow blobs container — drop into a fixed/absolute wrapper */
+  .ambient-glow::before,
+  .ambient-glow::after {
+    content: "";
+    position: absolute;
+    border-radius: 9999px;
+    filter: blur(90px);
+    opacity: 0.5;
+    pointer-events: none;
+  }
+  .ambient-glow::before {
+    width: 42rem;
+    height: 42rem;
+    top: -12rem;
+    left: -10rem;
+    background: radial-gradient(circle, hsl(var(--glow-1) / 0.55), transparent 70%);
+  }
+  .ambient-glow::after {
+    width: 38rem;
+    height: 38rem;
+    top: 20%;
+    right: -12rem;
+    background: radial-gradient(circle, hsl(var(--glow-2) / 0.45), transparent 70%);
+  }
+}
+
+/* Thin custom scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-thumb {
+  @apply bg-muted-foreground/30 rounded-full;
+}
+::-webkit-scrollbar-thumb:hover {
+  @apply bg-muted-foreground/50;
+}
