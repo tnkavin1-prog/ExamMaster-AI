@@ -1,15 +1,8 @@
 // ============================================================================
-// ExamMaster AI — Prisma Schema
-// ----------------------------------------------------------------------------
-// Database: SQLite (local dev). To switch to PostgreSQL later, change the
-// datasource `provider` to "postgresql", set DATABASE_URL to a Postgres URL,
-// and (optionally) convert the documented string fields to native enums and
-// the Json list fields to native String[] arrays. The application code does
-// not need to change.
-//
-// SQLite constraints honored here:
-//   * No `enum` types  -> we use String fields with allowed values documented
-//   * No scalar lists  -> we use Json fields for arrays (options, synonyms...)
+// Examverse — Merged Prisma Schema
+// Combines old site (subjects, quizzes, vocab, idioms, reasoning) with the
+// new AI engine (exam runner, IRT psychometrics, adaptive learning, planning).
+// Database: SQLite (local dev).
 // ============================================================================
 
 generator client {
@@ -21,9 +14,9 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-// ----------------------------------------------------------------------------
-// AUTH (NextAuth Prisma adapter models + app user profile)
-// ----------------------------------------------------------------------------
+// ============================================================================
+// AUTH
+// ============================================================================
 
 model User {
   id             String    @id @default(cuid())
@@ -51,23 +44,43 @@ model User {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  // Relations
-  accounts         Account[]
-  sessions         Session[]
-  notes            Note[]
-  vocabularyWords  VocabularyWord[]
-  reviewLogs       ReviewLog[]
-  quizzes          Quiz[]
-  questions        Question[]
-  quizAttempts     QuizAttempt[]
-  revisionSessions RevisionSession[]
-  bookmarks        Bookmark[]
-  userAchievements UserAchievement[]
-  studySessions    StudySession[]
-  dailyStats       DailyStat[]
-  reasoningAttempts  ReasoningAttempt[]
-  reasoningAbilities ReasoningAbility[]
+  // Old relations
+  accounts             Account[]
+  sessions             Session[]
+  notes                Note[]
+  vocabularyWords      VocabularyWord[]
+  reviewLogs           ReviewLog[]
+  quizzes              Quiz[]
+  questions            Question[]
+  quizAttempts         QuizAttempt[]
+  revisionSessions     RevisionSession[]
+  studyTopics          StudyTopic[]
+  bookmarks            Bookmark[]
+  userAchievements     UserAchievement[]
+  studySessions        StudySession[]
+  dailyStats           DailyStat[]
+  reasoningAttempts    ReasoningAttempt[]
+  reasoningAbilities   ReasoningAbility[]
   dailySubjectProgress DailySubjectProgress[]
+
+  // AI engine relations
+  examAttempts     ExamAttempt[]
+  itemResponseLogs ItemResponseLog[]
+  studyGoals       StudyGoal[]
+
+  // CPRI GA Engine relations
+  cpriKnowledgeMastery      UserKnowledgePointMastery[]
+  cpriQuestionAttempts      CPRIQuestionAttempt[]
+  cpriRevisionCards         RevisionCard[]
+  cpriCurrentAffairProgress CurrentAffairProgress[]
+
+  // Reasoning Recall Engine relations
+  questionSources         QuestionSource[]
+  userQuestionStates      UserQuestionState[]
+  questionRecallEvents    QuestionRecallEvent[]
+  recallQuizSessions      RecallQuizSession[]
+  recallCycles            RecallCycle[]
+  userQuestionCycleStates UserQuestionCycleState[]
 }
 
 model Account {
@@ -105,44 +118,45 @@ model VerificationToken {
   @@unique([identifier, token])
 }
 
-// ----------------------------------------------------------------------------
+// ============================================================================
 // CONTENT: Subjects, Notes, AI-Extracted Items
-// ----------------------------------------------------------------------------
+// ============================================================================
 
 model Subject {
   id          String  @id @default(cuid())
   name        String  @unique
   slug        String  @unique
   description String?
-  icon        String? // lucide icon name
-  color       String? // tailwind/hex accent
+  icon        String?
+  color       String?
   order       Int     @default(0)
   isActive    Boolean @default(true)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  notes           Note[]
-  vocabularyWords VocabularyWord[]
-  quizzes         Quiz[]
-  questions       Question[]
+  notes            Note[]
+  vocabularyWords  VocabularyWord[]
+  quizzes          Quiz[]
+  questions        Question[]
   revisionSessions RevisionSession[]
+  studyTopics      StudyTopic[]
   dailyProgress    DailySubjectProgress[]
 }
 
 model Note {
-  id        String  @id @default(cuid())
+  id        String @id @default(cuid())
   userId    String
   subjectId String
   title     String
-  content   String // extracted/plain text (editable)
+  content   String
 
-  sourceType       String  @default("TEXT") // TEXT | PDF | DOCX | TXT
+  sourceType       String  @default("TEXT")
   originalFileName String?
   fileSizeBytes    Int?
-  storedFilePath   String? // relative path under /uploads
+  storedFilePath   String?
 
-  extractionStatus String @default("PENDING") // PENDING | PROCESSING | DONE | FAILED
+  extractionStatus String  @default("PENDING")
   extractionError  String?
 
   createdAt DateTime @default(now())
@@ -160,12 +174,12 @@ model Note {
 }
 
 model ExtractedItem {
-  id      String @id @default(cuid())
+  id      String  @id @default(cuid())
   noteId  String
-  type    String // FACT | DATE | NAME | DEFINITION | CONCEPT | FORMULA | EXAM_INFO
-  term    String? // the key (e.g. word being defined, name, formula label)
-  content String // the value / fact / definition text
-  context String? // surrounding sentence for reference
+  type    String
+  term    String?
+  content String
+  context String?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -177,9 +191,9 @@ model ExtractedItem {
   @@index([type])
 }
 
-// ----------------------------------------------------------------------------
+// ============================================================================
 // VOCABULARY + Spaced Repetition (SM-2)
-// ----------------------------------------------------------------------------
+// ============================================================================
 
 model VocabularyWord {
   id        String  @id @default(cuid())
@@ -187,27 +201,25 @@ model VocabularyWord {
   subjectId String?
   noteId    String?
 
-  word           String
-  meaning        String
-  pronunciation  String?
-  partOfSpeech   String?
-  rootWord       String?
-  synonyms       Json? // string[]
-  antonyms       Json? // string[]
+  word            String
+  meaning         String
+  pronunciation   String?
+  partOfSpeech    String?
+  rootWord        String?
+  synonyms        Json?
+  antonyms        Json?
   exampleSentence String?
-  memoryTrick    String?
-  tamilMeaning   String?
-  hindiMeaning   String?
+  memoryTrick     String?
+  tamilMeaning    String?
+  hindiMeaning    String?
 
-  // SM-2 spaced repetition state
-  easeFactor   Float    @default(2.5)
-  intervalDays Int      @default(0)
-  repetitions  Int      @default(0)
-  lapses       Int      @default(0)
-  nextReviewAt DateTime @default(now())
+  easeFactor     Float     @default(2.5)
+  intervalDays   Int       @default(0)
+  repetitions    Int       @default(0)
+  lapses         Int       @default(0)
+  nextReviewAt   DateTime  @default(now())
   lastReviewedAt DateTime?
 
-  // Stats (used to surface wrong words more often)
   timesSeen    Int @default(0)
   timesCorrect Int @default(0)
   timesWrong   Int @default(0)
@@ -229,7 +241,7 @@ model ReviewLog {
   id               String   @id @default(cuid())
   vocabularyWordId String
   userId           String
-  quality          Int // 0-5 SM-2 recall grade
+  quality          Int
   wasCorrect       Boolean
   reviewedAt       DateTime @default(now())
 
@@ -240,18 +252,18 @@ model ReviewLog {
   @@index([vocabularyWordId])
 }
 
-// ----------------------------------------------------------------------------
-// QUIZ ENGINE
-// ----------------------------------------------------------------------------
+// ============================================================================
+// QUIZ ENGINE (old — subject-based quizzes)
+// ============================================================================
 
 model Quiz {
-  id        String  @id @default(cuid())
-  userId    String
-  subjectId String?
-  title     String
-  difficulty String @default("MEDIUM") // EASY | MEDIUM | HARD | EXAM
-  numQuestions Int   @default(10)
-  sourceNoteIds Json? // string[] of Note ids used to generate
+  id            String  @id @default(cuid())
+  userId        String
+  subjectId     String?
+  title         String
+  difficulty    String  @default("MEDIUM")
+  numQuestions  Int     @default(10)
+  sourceNoteIds Json?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -271,13 +283,12 @@ model Question {
   noteId    String?
   userId    String?
 
-  type       String // MCQ | FACT | CONCEPT | VOCAB | CHRONOLOGY | ASSERTION_REASON | FORMULA
-  difficulty String @default("MEDIUM") // EASY | MEDIUM | HARD | EXAM
-  text       String
-  options    Json // string[] (exactly 4)
-  correctIndex Int // 0-3
+  type         String
+  difficulty   String @default("MEDIUM")
+  text         String
+  options      Json
+  correctIndex Int
 
-  // Explanation engine
   explanation     String?
   relatedConcept  String?
   additionalFacts String?
@@ -299,15 +310,15 @@ model Question {
 }
 
 model QuizAttempt {
-  id             String    @id @default(cuid())
-  userId         String
-  quizId         String
-  totalQuestions Int
-  correctCount   Int       @default(0)
-  accuracy       Float     @default(0)
-  timeSpentSeconds Int     @default(0)
-  startedAt      DateTime  @default(now())
-  completedAt    DateTime?
+  id               String    @id @default(cuid())
+  userId           String
+  quizId           String
+  totalQuestions   Int
+  correctCount     Int       @default(0)
+  accuracy         Float     @default(0)
+  timeSpentSeconds Int       @default(0)
+  startedAt        DateTime  @default(now())
+  completedAt      DateTime?
 
   user    User            @relation(fields: [userId], references: [id], onDelete: Cascade)
   quiz    Quiz            @relation(fields: [quizId], references: [id], onDelete: Cascade)
@@ -321,7 +332,7 @@ model AttemptAnswer {
   id               String  @id @default(cuid())
   attemptId        String
   questionId       String
-  selectedIndex    Int? // null = skipped
+  selectedIndex    Int?
   isCorrect        Boolean @default(false)
   timeSpentSeconds Int     @default(0)
 
@@ -331,18 +342,18 @@ model AttemptAnswer {
   @@index([attemptId])
 }
 
-// ----------------------------------------------------------------------------
+// ============================================================================
 // REVISION
-// ----------------------------------------------------------------------------
+// ============================================================================
 
 model RevisionSession {
-  id        String  @id @default(cuid())
-  userId    String
-  subjectId String?
-  type      String // DAILY | WEEKLY | MONTHLY | WEAK_AREA | VOCABULARY | FLASHCARD | RAPID
-  status    String  @default("PENDING") // PENDING | IN_PROGRESS | COMPLETED
-  itemCount      Int @default(0)
-  completedCount Int @default(0)
+  id             String  @id @default(cuid())
+  userId         String
+  subjectId      String?
+  type           String
+  status         String  @default("PENDING")
+  itemCount      Int     @default(0)
+  completedCount Int     @default(0)
 
   scheduledFor DateTime  @default(now())
   startedAt    DateTime?
@@ -354,54 +365,113 @@ model RevisionSession {
   @@index([userId])
 }
 
-// ----------------------------------------------------------------------------
-// BOOKMARKS (polymorphic-lite: a type + optional typed FKs)
-// ----------------------------------------------------------------------------
+model StudyTopic {
+  id               String    @id @default(cuid())
+  userId           String
+  title            String
+  subject          String // "Mathematics" | "Reasoning" | "English" | "General Intelligence" | "General Awareness" | "Other"
+  subjectId        String? // Optional link to Subject model
+  studyDate        DateTime // Actual date studied (source of truth)
+  dayNumber        Int // Calculated day number (e.g. 1..90)
+  notes            String?
+  difficulty       String    @default("MEDIUM") // EASY | MEDIUM | HARD
+  filePath         String? // Path to uploaded file in /uploads
+  fileName         String? // Original uploaded file name
+  fileSize         Int? // File size in bytes
+  fileType         String? // MIME type or extension
+  currentStep      Int       @default(0) // 0 = studied, 1..7 = revisions completed
+  nextRevisionDate DateTime // Calculated date next revision is due
+  status           String    @default("DUE_TODAY") // NOT_DUE | DUE_TODAY | OVERDUE | COMPLETED | SNOOZED
+  snoozedUntil     DateTime?
+  lastRetention    String? // EASY | GOOD | PARTIAL | FORGOT
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user         User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subjectRef   Subject?           @relation(fields: [subjectId], references: [id], onDelete: SetNull)
+  revisionLogs TopicRevisionLog[]
+
+  @@index([userId])
+  @@index([nextRevisionDate])
+  @@index([status])
+  @@index([studyDate])
+}
+
+model TopicRevisionLog {
+  id            String   @id @default(cuid())
+  topicId       String
+  userId        String
+  revisionStep  Int // 1 to 7
+  scheduledDate DateTime
+  completedAt   DateTime @default(now())
+  retention     String? // EASY | GOOD | PARTIAL | FORGOT
+  notes         String?
+
+  topic StudyTopic @relation(fields: [topicId], references: [id], onDelete: Cascade)
+
+  @@index([topicId])
+  @@index([userId])
+}
+
+// ============================================================================
+// BOOKMARKS (polymorphic)
+// ============================================================================
 
 model Bookmark {
-  id     String @id @default(cuid())
+  id     String  @id @default(cuid())
   userId String
-  type   String // QUESTION | WORD | NOTE | CONCEPT | EXPLANATION
-  note   String? // optional personal note
+  type   String
+  note   String?
 
   questionId       String?
+  examQuestionId   String?
   noteRefId        String?
   vocabularyWordId String?
   extractedItemId  String?
+  cpriQuestionId   String?
+  currentAffairId  String?
+  knowledgePointId String?
+  cpriTopicId      String?
 
   createdAt DateTime @default(now())
 
   user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
   question       Question?       @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  examQuestion   ExamQuestion?   @relation(fields: [examQuestionId], references: [id], onDelete: Cascade)
   noteRef        Note?           @relation(fields: [noteRefId], references: [id], onDelete: Cascade)
   vocabularyWord VocabularyWord? @relation(fields: [vocabularyWordId], references: [id], onDelete: Cascade)
   extractedItem  ExtractedItem?  @relation(fields: [extractedItemId], references: [id], onDelete: Cascade)
+  cpriQuestion   CPRIQuestion?   @relation("CPRIQuestionBookmarks", fields: [cpriQuestionId], references: [id], onDelete: Cascade)
+  currentAffair  CurrentAffair?  @relation("CurrentAffairBookmarks", fields: [currentAffairId], references: [id], onDelete: Cascade)
+  knowledgePoint KnowledgePoint? @relation("BookmarkFacts", fields: [knowledgePointId], references: [id], onDelete: Cascade)
+  cpriTopic      CPRITopic?      @relation("BookmarkTopics", fields: [cpriTopicId], references: [id], onDelete: Cascade)
 
   @@index([userId])
 }
 
-// ----------------------------------------------------------------------------
+// ============================================================================
 // GAMIFICATION
-// ----------------------------------------------------------------------------
+// ============================================================================
 
 model Achievement {
   id          String  @id @default(cuid())
-  code        String  @unique // e.g. FIRST_QUIZ, STREAK_7, WORDS_100
+  code        String  @unique
   name        String
   description String
   icon        String?
-  category    String  @default("GENERAL") // GENERAL | STREAK | QUIZ | VOCAB | STUDY
+  category    String  @default("GENERAL")
   xpReward    Int     @default(0)
-  criteria    Json? // machine-checkable rule, e.g. { "metric": "streak", "gte": 7 }
+  criteria    Json?
 
   userAchievements UserAchievement[]
 }
 
 model UserAchievement {
-  id            String   @id @default(cuid())
+  id            String    @id @default(cuid())
   userId        String
   achievementId String
-  progress      Int      @default(0)
+  progress      Int       @default(0)
   earnedAt      DateTime?
 
   user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -410,14 +480,14 @@ model UserAchievement {
   @@unique([userId, achievementId])
 }
 
-// ----------------------------------------------------------------------------
+// ============================================================================
 // STUDY TIME / ANALYTICS AGGREGATES
-// ----------------------------------------------------------------------------
+// ============================================================================
 
 model StudySession {
   id              String   @id @default(cuid())
   userId          String
-  activity        String // QUIZ | VOCAB | REVISION | NOTES | READING
+  activity        String
   durationSeconds Int      @default(0)
   startedAt       DateTime @default(now())
 
@@ -427,14 +497,14 @@ model StudySession {
 }
 
 model DailyStat {
-  id               String   @id @default(cuid())
-  userId           String
-  date             DateTime // normalized to midnight (local day)
-  studySeconds     Int      @default(0)
-  questionsAnswered Int     @default(0)
-  correctAnswers   Int      @default(0)
-  wordsLearned     Int      @default(0)
-  xpEarned         Int      @default(0)
+  id                String   @id @default(cuid())
+  userId            String
+  date              DateTime
+  studySeconds      Int      @default(0)
+  questionsAnswered Int      @default(0)
+  correctAnswers    Int      @default(0)
+  wordsLearned      Int      @default(0)
+  xpEarned          Int      @default(0)
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -442,22 +512,20 @@ model DailyStat {
   @@index([userId])
 }
 
-// ----------------------------------------------------------------------------
-// REASONING ENGINE — only seeds + outcomes are stored (questions are generated,
-// never persisted as content). A seed reproduces the exact question; the server
-// re-derives the correct answer from it (never trusts the client).
-// ----------------------------------------------------------------------------
+// ============================================================================
+// REASONING ENGINE
+// ============================================================================
 
 model ReasoningAttempt {
   id          String   @id @default(cuid())
   userId      String
-  generatorId String // e.g. "nv.paperfold.punch"
-  seed        Int // reproduces the exact instance
+  generatorId String
+  seed        Int
   topic       String
   level       String
-  difficultyB Float    @default(0) // predicted difficulty at serve time
-  selectedId  String? // chosen option id (null = skipped)
-  correctId   String // re-derived server-side from the seed
+  difficultyB Float    @default(0)
+  selectedId  String?
+  correctId   String
   isCorrect   Boolean
   timeMs      Int      @default(0)
   createdAt   DateTime @default(now())
@@ -473,7 +541,7 @@ model ReasoningAbility {
   id        String   @id @default(cuid())
   userId    String
   topic     String
-  theta     Float    @default(0) // ability estimate (logit scale)
+  theta     Float    @default(0)
   attempts  Int      @default(0)
   correct   Int      @default(0)
   lastSeen  DateTime @default(now())
@@ -485,20 +553,877 @@ model ReasoningAbility {
   @@index([userId])
 }
 
-// ----------------------------------------------------------------------------
+// ============================================================================
 // DAILY GOALS (Subject Progress)
-// ----------------------------------------------------------------------------
+// ============================================================================
 
 model DailySubjectProgress {
   id        String   @id @default(cuid())
   userId    String
   subjectId String
-  date      DateTime // normalized to midnight local time
+  date      DateTime
   completed Boolean  @default(false)
 
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  subject   Subject  @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subject Subject @relation(fields: [subjectId], references: [id], onDelete: Cascade)
 
   @@unique([userId, subjectId, date])
   @@index([userId, date])
+}
+
+// ============================================================================
+// AI ENGINE: Exam Runner (new — full-length mock tests)
+// ============================================================================
+
+model Exam {
+  id               String         @id @default(cuid())
+  slug             String         @unique
+  title            String
+  description      String?
+  durationMinutes  Int
+  totalMarks       Float
+  marksPerCorrect  Float
+  negativePerWrong Float
+  instructions     String
+  published        Boolean        @default(true)
+  generated        Boolean        @default(false)
+  shuffleQuestions Boolean        @default(false)
+  shuffleOptions   Boolean        @default(false)
+  createdAt        DateTime       @default(now())
+  questions        ExamQuestion[]
+  attempts         ExamAttempt[]
+}
+
+model ExamQuestion {
+  id                 String         @id @default(cuid())
+  examId             String
+  exam               Exam           @relation(fields: [examId], references: [id], onDelete: Cascade)
+  subject            String
+  topic              String         @default("General")
+  difficulty         String         @default("MEDIUM") // EASY | MEDIUM | HARD
+  text               String
+  correctOptionIndex Int
+  explanation        String?
+  order              Int
+  options            ExamOption[]
+  answers            ExamAnswer[]
+  irtparams          ItemIRTParams?
+  bookmarks          Bookmark[]
+
+  @@index([examId])
+  @@index([subject, difficulty])
+}
+
+model ExamOption {
+  id         String       @id @default(cuid())
+  questionId String
+  question   ExamQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  text       String
+  order      Int
+
+  @@index([questionId])
+}
+
+model ExamAttempt {
+  id               String       @id @default(cuid())
+  examId           String
+  exam             Exam         @relation(fields: [examId], references: [id], onDelete: Cascade)
+  userId           String?
+  user             User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+  mode             String       @default("MOCK") // MOCK | PRACTICE | RETRY
+  status           String       @default("IN_PROGRESS") // IN_PROGRESS | SUBMITTED | AUTO_SUBMITTED
+  seed             Int          @default(0)
+  startedAt        DateTime     @default(now())
+  submittedAt      DateTime?
+  score            Float?
+  correctCount     Int?
+  wrongCount       Int?
+  skippedCount     Int?
+  timeTakenSeconds Int?
+  percentile       Float?
+  answers          ExamAnswer[]
+
+  @@index([examId])
+  @@index([userId])
+}
+
+model ExamAnswer {
+  id               String       @id @default(cuid())
+  attemptId        String
+  attempt          ExamAttempt  @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  questionId       String
+  question         ExamQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  selectedIndex    Int?
+  status           String       @default("NOT_VISITED")
+  timeSpentSeconds Int          @default(0)
+  markedCorrect    Boolean?
+  marksAwarded     Float?
+
+  @@unique([attemptId, questionId])
+  @@index([attemptId])
+}
+
+// ============================================================================
+// AI ENGINE: Psychometrics / IRT
+// ============================================================================
+
+model ItemIRTParams {
+  id                String       @id @default(cuid())
+  questionId        String       @unique
+  question          ExamQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  irtModel          String       @default("TWO_PL") // ONE_PL | TWO_PL | THREE_PL
+  discrimination    Float        @default(1.0)
+  irtDifficulty     Float        @default(0.0)
+  guessing          Float        @default(0.0)
+  discriminationSE  Float?
+  difficultySE      Float?
+  guessingSE        Float?
+  sampleSize        Int          @default(0)
+  calibrationStatus String       @default("PROVISIONAL")
+  lastCalibratedAt  DateTime?
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+
+  @@index([calibrationStatus])
+}
+
+model CalibrationLog {
+  id               String   @id @default(cuid())
+  runId            String
+  irtModel         String
+  responseCount    Int
+  studentCount     Int
+  itemCount        Int
+  iterations       Int
+  convergenceError Float?
+  status           String
+  createdAt        DateTime @default(now())
+
+  @@index([runId])
+  @@index([createdAt])
+}
+
+model StudentAbility {
+  id            String   @id @default(cuid())
+  userId        String   @unique
+  theta         Float    @default(0)
+  standardError Float    @default(1)
+  method        String   @default("MAP")
+  responseCount Int      @default(0)
+  lastUpdated   DateTime @default(now())
+
+  @@index([theta])
+}
+
+model ItemResponseLog {
+  id             String   @id @default(cuid())
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  questionId     String
+  attemptId      String
+  correct        Boolean
+  selectedIndex  Int?
+  responseTimeMs Int?
+  createdAt      DateTime @default(now())
+
+  @@index([userId])
+  @@index([questionId])
+  @@index([attemptId])
+}
+
+// ============================================================================
+// AI ENGINE: Study Goals / Planning
+// ============================================================================
+
+model StudyGoal {
+  id           String    @id @default(cuid())
+  userId       String
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type         String
+  targetValue  Float
+  currentValue Float     @default(0)
+  unit         String
+  deadline     DateTime?
+  status       String    @default("ACTIVE")
+  createdAt    DateTime  @default(now())
+  achievedAt   DateTime?
+
+  @@index([userId])
+  @@index([status])
+}
+
+// ============================================================================
+// CPRI GA ENGINE: Syllabus Structure (Modules > Topics > Subtopics)
+// ============================================================================
+
+model CPRIModule {
+  id          String   @id @default(cuid())
+  code        String   @unique // e.g., "M1", "M2", ..., "M18"
+  name        String
+  description String?
+  order       Int      @default(0)
+  isActive    Boolean  @default(true)
+  icon        String?
+  color       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  topics          CPRITopic[]
+  knowledgePoints KnowledgePoint[]
+
+  @@index([code])
+  @@index([order])
+}
+
+model CPRITopic {
+  id          String     @id @default(cuid())
+  moduleId    String
+  module      CPRIModule @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  code        String // e.g., "M1.T1", "M1.T2"
+  name        String
+  description String?
+  order       Int        @default(0)
+  isActive    Boolean    @default(true)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  subtopics       CPRISubtopic[]
+  knowledgePoints KnowledgePoint[]
+  bookmarks       Bookmark[]       @relation("BookmarkTopics")
+
+  @@unique([moduleId, code])
+  @@index([moduleId])
+  @@index([order])
+}
+
+model CPRISubtopic {
+  id          String    @id @default(cuid())
+  topicId     String
+  topic       CPRITopic @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  code        String // e.g., "M1.T1.S1"
+  name        String
+  description String?
+  order       Int       @default(0)
+  isActive    Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  knowledgePoints KnowledgePoint[]
+
+  @@unique([topicId, code])
+  @@index([topicId])
+  @@index([order])
+}
+
+// ============================================================================
+// CPRI GA ENGINE: Knowledge Points (Atomic Facts)
+// ============================================================================
+
+model KnowledgePoint {
+  id         String        @id @default(cuid())
+  moduleId   String
+  module     CPRIModule    @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  topicId    String?
+  topic      CPRITopic?    @relation(fields: [topicId], references: [id], onDelete: SetNull)
+  subtopicId String?
+  subtopic   CPRISubtopic? @relation(fields: [subtopicId], references: [id], onDelete: SetNull)
+
+  code         String  @unique // e.g., "M1.T1.S1.KP1"
+  title        String
+  coreFact     String // The key fact to remember
+  explanation  String? // Detailed explanation
+  relatedFacts Json? // Array of related fact strings
+  memoryHook   String? // Mnemonic or memory aid
+  examTrap     String? // Common confusion/trap
+  whyItMatters String? // One-line exam relevance
+
+  difficulty      String  @default("MEDIUM") // EASY | MEDIUM | HARD | VERY_HARD
+  importance      Int     @default(3) // 1-5 scale
+  cpriRelevance   Int     @default(3) // 1-5 scale (CPRI-specific importance)
+  sourceType      String  @default("ORIGINAL") // OFFICIAL_PYQ | VERIFIED_SOURCE | PYQ_BASED | ORIGINAL | AI_GENERATED_PENDING_REVIEW
+  sourceReference String?
+  status          String  @default("DRAFT") // DRAFT | PENDING_REVIEW | APPROVED | REJECTED | ARCHIVED
+  tags            Json? // Array of tags for filtering
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  questions     CPRIQuestion[]
+  userMastery   UserKnowledgePointMastery[]
+  revisionCards RevisionCard[]
+  bookmarks     Bookmark[]                  @relation("BookmarkFacts")
+
+  @@index([moduleId])
+  @@index([topicId])
+  @@index([subtopicId])
+  @@index([difficulty])
+  @@index([cpriRelevance])
+  @@index([status])
+  @@index([importance])
+}
+
+// ============================================================================
+// CPRI GA ENGINE: Questions (Linked to Knowledge Points)
+// ============================================================================
+
+model CPRIQuestion {
+  id               String         @id @default(cuid())
+  knowledgePointId String
+  knowledgePoint   KnowledgePoint @relation(fields: [knowledgePointId], references: [id], onDelete: Cascade)
+
+  // Question content
+  text               String
+  options            Json // Array of option strings
+  correctOptionIndex Int
+  explanation        String?
+  whyOthersWrong     Json? // Array of explanations for each wrong option
+
+  // Classification
+  questionType    String  @default("MCQ") // MCQ | ASSERTION_REASON | MATCH_FOLLOWING | STATEMENT_BASED | MULTIPLE_CORRECT
+  difficulty      String  @default("MEDIUM") // EASY | MEDIUM | HARD | VERY_HARD
+  sourceType      String  @default("ORIGINAL") // OFFICIAL_PYQ | VERIFIED_SOURCE | PYQ_BASED | ORIGINAL | AI_GENERATED_PENDING_REVIEW
+  sourceReference String?
+  cpriRelevance   Int     @default(3) // 1-5 scale
+
+  // Quality control
+  qualityScore       Float? // 0-100
+  verificationStatus String  @default("PENDING") // PENDING | VERIFIED | FLAGGED | REJECTED
+  duplicateOfId      String? // Self-referential for duplicate detection
+
+  // Metadata
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  createdById  String?
+  approvedAt   DateTime?
+  approvedById String?
+
+  // User interactions
+  attempts      CPRIQuestionAttempt[]
+  bookmarks     Bookmark[]            @relation("CPRIQuestionBookmarks")
+  revisionCards RevisionCard[]
+
+  @@index([knowledgePointId])
+  @@index([difficulty])
+  @@index([sourceType])
+  @@index([cpriRelevance])
+  @@index([verificationStatus])
+  @@index([createdAt])
+}
+
+// ============================================================================
+// CPRI GA ENGINE: User Mastery Tracking
+// ============================================================================
+
+model UserKnowledgePointMastery {
+  id               String         @id @default(cuid())
+  userId           String
+  user             User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  knowledgePointId String
+  knowledgePoint   KnowledgePoint @relation(fields: [knowledgePointId], references: [id], onDelete: Cascade)
+
+  attempts       Int       @default(0)
+  correct        Int       @default(0)
+  incorrect      Int       @default(0)
+  lastAttemptAt  DateTime?
+  lastCorrectAt  DateTime?
+  confidence     Float     @default(0) // 0-1
+  masteryScore   Float     @default(0) // 0-100
+  nextReviewAt   DateTime  @default(now())
+  reviewCount    Int       @default(0)
+  streak         Int       @default(0)
+  forgettingRisk Float     @default(0) // 0-1
+
+  // SM-2 Spaced Repetition fields
+  easeFactor   Float @default(2.5)
+  intervalDays Int   @default(0)
+  repetitions  Int   @default(0)
+  lapses       Int   @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, knowledgePointId])
+  @@index([userId])
+  @@index([knowledgePointId])
+  @@index([nextReviewAt])
+  @@index([masteryScore])
+  @@index([forgettingRisk])
+}
+
+// ============================================================================
+// CPRI GA ENGINE: Revision Cards (Spaced Repetition Queue)
+// ============================================================================
+
+model RevisionCard {
+  id               String         @id @default(cuid())
+  userId           String
+  user             User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  knowledgePointId String
+  knowledgePoint   KnowledgePoint @relation(fields: [knowledgePointId], references: [id], onDelete: Cascade)
+  questionId       String?
+  question         CPRIQuestion?  @relation(fields: [questionId], references: [id], onDelete: SetNull)
+
+  cardType       String    @default("FACT") // FACT | QUESTION | ACTIVE_RECALL
+  dueAt          DateTime  @default(now())
+  lastReviewedAt DateTime?
+  nextReviewAt   DateTime  @default(now())
+
+  // SM-2 state
+  easeFactor   Float @default(2.5)
+  intervalDays Int   @default(0)
+  repetitions  Int   @default(0)
+  lapses       Int   @default(0)
+
+  // Review history
+  totalReviews   Int @default(0)
+  correctReviews Int @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, knowledgePointId])
+  @@index([userId])
+  @@index([knowledgePointId])
+  @@index([dueAt])
+  @@index([nextReviewAt])
+  @@index([cardType])
+}
+
+// ============================================================================
+// CPRI GA ENGINE: Question Attempts (For Mistake Tracking)
+// ============================================================================
+
+model CPRIQuestionAttempt {
+  id               String       @id @default(cuid())
+  userId           String
+  user             User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  questionId       String
+  question         CPRIQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  knowledgePointId String
+
+  selectedIndex    Int?
+  isCorrect        Boolean
+  timeSpentSeconds Int     @default(0)
+  confidence       Int? // 1-5 self-rated confidence
+  mode             String  @default("PRACTICE") // PRACTICE | MOCK | REVISION | PYQ
+
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([questionId])
+  @@index([knowledgePointId])
+  @@index([createdAt])
+  @@index([mode])
+}
+
+// ============================================================================
+// CPRI GA ENGINE: Current Affairs
+// ============================================================================
+
+model CurrentAffair {
+  id               String   @id @default(cuid())
+  title            String
+  eventDate        DateTime
+  category         String // NATIONAL | INTERNATIONAL | GOVT_SCHEMES | ECONOMY | BANKING | SCIENCE_TECH | DEFENCE | ENVIRONMENT | ENERGY_POWER | APPOINTMENTS | AWARDS | SPORTS | IMPORTANT_DAYS | SUMMITS | REPORTS | INDICES | BOOKS | OBITUARIES | ORGANIZATIONS | SPACE | INFRASTRUCTURE
+  subcategory      String?
+  summary          String // What happened
+  whyImportant     String? // Why it matters for exams
+  examFacts        Json? // Key facts that could be asked
+  possibleMCQ      String? // A sample MCQ that could be made
+  relatedStaticKP  String? // Related static knowledge point ID
+  source           String
+  sourceUrl        String?
+  verificationDate DateTime @default(now())
+
+  // Time windows
+  isDaily      Boolean @default(false)
+  isWeekly     Boolean @default(false)
+  isMonthly    Boolean @default(false)
+  isQuarterly  Boolean @default(false)
+  isHalfYearly Boolean @default(false)
+  isYearly     Boolean @default(false)
+
+  // Priority for CPRI
+  cpriPriority Int @default(5) // 1-10
+
+  status String @default("ACTIVE") // ACTIVE | ARCHIVED | OUTDATED
+  tags   Json?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  userProgress CurrentAffairProgress[]
+  bookmarks    Bookmark[]              @relation("CurrentAffairBookmarks")
+
+  @@index([eventDate])
+  @@index([category])
+  @@index([cpriPriority])
+  @@index([status])
+  @@index([isDaily, isWeekly, isMonthly, isQuarterly, isHalfYearly, isYearly])
+}
+
+// ============================================================================
+// CPRI GA ENGINE: Current Affairs User Progress
+// ============================================================================
+
+model CurrentAffairProgress {
+  id              String        @id @default(cuid())
+  userId          String
+  user            User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  currentAffairId String
+  currentAffair   CurrentAffair @relation(fields: [currentAffairId], references: [id], onDelete: Cascade)
+
+  isRead         Boolean   @default(false)
+  isMastered     Boolean   @default(false)
+  masteryScore   Float     @default(0)
+  lastReviewedAt DateTime?
+  nextReviewAt   DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, currentAffairId])
+  @@index([userId])
+  @@index([nextReviewAt])
+}
+
+// ============================================================================
+// CPRI GA ENGINE: PYQ Tracking
+// ============================================================================
+
+model CPRIPYQ {
+  id                 String  @id @default(cuid())
+  examName           String  @default("CPRI Assistant Grade II")
+  year               Int
+  questionText       String
+  options            Json
+  correctOptionIndex Int
+  explanation        String?
+  subject            String
+  topic              String
+  subtopic           String?
+  difficulty         String  @default("MEDIUM")
+  source             String // Official paper, memory-based, coaching institute
+  sourceUrl          String?
+  verified           Boolean @default(false)
+  knowledgePointId   String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([year])
+  @@index([subject, topic])
+  @@index([difficulty])
+  @@index([verified])
+}
+
+// ============================================================================
+// REASONING RECALL ENGINE: Daily Question Sources + Semantic Linking +
+// Spaced Repetition + Intelligent Recall Selection (user-owned question bank)
+// ============================================================================
+
+/// A daily uploaded question set (cohort). Each source is owned by one user.
+model QuestionSource {
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  name              String // e.g. "Day 1"
+  filename          String // original uploaded filename
+  fileType          String // PDF | DOCX | TXT
+  cohortDay         Int // manual/day identifier (Day 1, Day 2, ...)
+  uploadFingerprint String? @unique // sha256 of file bytes -> idempotent re-upload guard
+  subject           String? // canonical subject label (Reasoning | General Awareness | History | Polity | English | Current Affairs | CPRI) or free-form
+  exam              String? // optional exam/category label (e.g. "SSC CGL", "RRB NTPC")
+
+  status          String  @default("PENDING") // PENDING | PROCESSING | COMPLETED | PARTIALLY_PROCESSED | FAILED
+  progressNote    String? // human-readable processing stage (Extracting, Parsing, ...)
+  questionCount   Int     @default(0) // raw questions detected in the document
+  uniqueCount     Int     @default(0) // questions new to the bank
+  duplicateCount  Int     @default(0) // exact/near duplicates of existing questions
+  relatedCount    Int     @default(0) // questions linked into existing clusters
+  parseErrorCount Int     @default(0) // lines/questions that could not be parsed
+  conflictCount   Int     @default(0) // source-answer conflicts detected during import
+  errorMessage    String?
+  storedFilePath  String?
+  fileSizeBytes   Int?
+  analyzed        Boolean @default(false) // AI enrichment completed
+
+  uploadedAt DateTime @default(now())
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  links            QuestionSourceLink[]
+  sessionQuestions RecallQuizSessionQuestion[]
+
+  @@index([userId])
+  @@index([userId, cohortDay])
+  @@index([status])
+}
+
+/// A logical question in the recall bank. Questions are GLOBAL (shared across
+/// users); personal learning state lives in UserQuestionState.
+model RecallQuestion {
+  id        String           @id @default(cuid())
+  clusterId String?
+  cluster   QuestionCluster? @relation(fields: [clusterId], references: [id], onDelete: SetNull)
+
+  sourceFingerprint  String  @unique // deterministic hash of normalized text
+  originalText       String
+  normalizedText     String
+  options            Json // array of option strings (may be empty when UNKNOWN)
+  correctAnswerIndex Int? // null => answer not provided in the source document
+  answerStatus       String  @default("KNOWN") // KNOWN | UNKNOWN (legacy; verificationStatus is the master gate)
+  explanation        String?
+
+  // Recall 2.0: verification gate — only VERIFIED questions enter normal recall.
+  // VERIFIED | NEEDS_VERIFICATION | NEEDS_REVIEW | INVALID | REJECTED
+  verificationStatus    String   @default("VERIFIED")
+  verificationUpdatedAt DateTime?
+  verificationNote      String? // why NEEDS_REVIEW / NEEDS_VERIFICATION (e.g. conflict reason, ambiguous split)
+  optionMeta            Json? // { source: "SOURCE"|"BANK"|"GENERATED", generatedAt?, method?, confidence?, validated, validatedAt?, notes? }
+
+  topic           String? // e.g. "Syllogism", "Blood Relations"
+  subtopic        String?
+  tags            Json? // auto-assigned tag names (array of strings)
+  difficulty      String  @default("MEDIUM") // EASY | MEDIUM | HARD (estimated)
+  importanceScore Float   @default(20) // 0-100, computed + updated over time
+
+  sourceFrequency      Int @default(1) // distinct sources containing this question
+  duplicateOccurrences Int @default(1) // total occurrences across all sources
+
+  manualPriority String  @default("NORMAL") // HIGH | NORMAL | LOW | IGNORE
+  excluded       Boolean @default(false) // excluded from automatic recall
+
+  status    String   @default("ACTIVE") // ACTIVE | ARCHIVED
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  sources          QuestionSourceLink[]
+  userStates       UserQuestionState[]
+  recallEvents     QuestionRecallEvent[]
+  sessionQuestions RecallQuizSessionQuestion[]
+  questionTagLinks QuestionTagLink[]
+  cycleStates      UserQuestionCycleState[]
+
+  @@index([clusterId])
+  @@index([sourceFingerprint])
+  @@index([importanceScore])
+  @@index([status])
+  @@index([manualPriority])
+  @@index([verificationStatus])
+}
+
+/// Semantic concept cluster: multiple questions testing the same knowledge.
+model QuestionCluster {
+  id              String   @id @default(cuid())
+  canonicalName   String
+  topic           String?
+  importanceScore Float    @default(20) // derived from member importance
+  questionCount   Int      @default(0)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  questions RecallQuestion[]
+
+  @@index([topic])
+}
+
+/// Tag vocabulary (e.g. Syllogism, Coding-Decoding, Series).
+model QuestionTag {
+  id   String @id @default(cuid())
+  name String @unique
+
+  questionLinks QuestionTagLink[]
+
+  @@index([name])
+}
+
+/// Join table between questions and tags.
+model QuestionTagLink {
+  id         String         @id @default(cuid())
+  questionId String
+  question   RecallQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  tagId      String
+  tag        QuestionTag    @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@unique([questionId, tagId])
+  @@index([tagId])
+}
+
+/// Source association: the same question may appear in many daily sets.
+/// Recurrence across sources is evidence of importance (NOT discarded).
+model QuestionSourceLink {
+  id               String         @id @default(cuid())
+  questionId       String
+  question         RecallQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  sourceId         String
+  source           QuestionSource @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  positionInSource Int? // order of the question inside the document
+  exactDuplicate   Boolean        @default(false) // true when it was an exact match within the same source
+
+  // Recall 2.0: global-answer conflict provenance (Correction #2).
+  conflictStatus String? // null | "CONFLICT"
+  conflictInfo   Json? // { sourceAnswerIndex, existingAnswerIndex, sourceAnswerText?, existingAnswerText?, reason, createdAt }
+
+  @@unique([questionId, sourceId])
+  @@index([sourceId])
+  @@index([conflictStatus])
+}
+
+/// User-specific recall state (SM-2-ish spaced repetition + exposure history).
+model UserQuestionState {
+  id         String         @id @default(cuid())
+  userId     String
+  user       User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  questionId String
+  question   RecallQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  timesSeen       Int       @default(0)
+  timesCorrect    Int       @default(0)
+  timesIncorrect  Int       @default(0)
+  timesSkipped    Int       @default(0)
+  firstSeenAt     DateTime?
+  lastSeenAt      DateTime?
+  lastCorrectAt   DateTime?
+  lastIncorrectAt DateTime?
+
+  currentStreak     Int @default(0)
+  incorrectStreak   Int @default(0)
+  averageResponseMs Int @default(0)
+
+  // SM-2 scheduling state
+  easeFactor          Float    @default(2.5)
+  currentIntervalDays Int      @default(0)
+  repetitions         Int      @default(0)
+  lapses              Int      @default(0)
+  nextDueAt           DateTime @default(now())
+
+  state String @default("UNSEEN") // UNSEEN | SEEN | LEARNING | MASTERED | DUE | OVERDUE
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, questionId])
+  @@index([userId])
+  @@index([userId, state])
+  @@index([userId, nextDueAt])
+  @@index([questionId])
+}
+
+/// Append-only history of every recall presentation.
+model QuestionRecallEvent {
+  id           String             @id @default(cuid())
+  userId       String
+  user         User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  questionId   String
+  question     RecallQuestion     @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  sessionId    String?
+  session      RecallQuizSession? @relation(fields: [sessionId], references: [id], onDelete: SetNull)
+  sourceCohort Int? // cohort day of the source that first exposed the question
+
+  presentedAt    DateTime  @default(now())
+  answeredAt     DateTime?
+  isCorrect      Boolean?
+  skipped        Boolean   @default(false)
+  selectedIndex  Int?
+  responseTimeMs Int?
+  cycleNumber    Int? // cycle scope at presentation time (null for legacy events)
+
+  @@index([userId])
+  @@index([userId, questionId])
+  @@index([userId, presentedAt])
+  @@index([userId, cycleNumber])
+  @@index([sessionId])
+}
+
+/// A completed/in-progress recall quiz session (untimed by design).
+model RecallQuizSession {
+  id           String @id @default(cuid())
+  userId       String
+  user         User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  mode         String // TODAYS_RECALL | ALL_UNSEEN | DUE_REVIEW | WEAK_QUESTIONS | SOURCE_REVIEW
+  quizSize     Int
+  cohortCutoff Int? // eligible up to this cohort day
+  subject      String? // "ALL" or the subject scope of this session
+  cycleNumber  Int? // the cycle this session served (null for legacy sessions)
+
+  status         String    @default("IN_PROGRESS") // IN_PROGRESS | COMPLETED | ABANDONED
+  startedAt      DateTime  @default(now())
+  completedAt    DateTime?
+  correctCount   Int       @default(0)
+  incorrectCount Int       @default(0)
+  skippedCount   Int       @default(0)
+
+  questions    RecallQuizSessionQuestion[]
+  recallEvents QuestionRecallEvent[]
+
+  @@index([userId])
+  @@index([userId, status])
+  @@index([userId, startedAt])
+  @@index([userId, cycleNumber])
+}
+
+/// One question slot inside a recall session.
+model RecallQuizSessionQuestion {
+  id         String            @id @default(cuid())
+  sessionId  String
+  session    RecallQuizSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  questionId String
+  question   RecallQuestion    @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  sourceId   String?
+  source     QuestionSource?   @relation(fields: [sourceId], references: [id], onDelete: SetNull)
+
+  position        Int
+  selectedIndex   Int?
+  isCorrect       Boolean?
+  skipped         Boolean   @default(false)
+  markedForReview Boolean   @default(false)
+  presentedAt     DateTime  @default(now())
+  answeredAt      DateTime?
+
+  @@unique([sessionId, questionId])
+  @@index([sessionId])
+  @@index([questionId])
+}
+
+// ============================================================================
+// RECALL 2.0: Persistent cycle engine (coverage) + scope-aware cycle state
+// ============================================================================
+
+/// One recall coverage cycle for a (user, subject-scope) pair. CYCLE answers
+/// "has the eligible pool been exposed?" — SRS (UserQuestionState) answers
+/// "when should this item return?" The two meet only inside the selector.
+model RecallCycle {
+  id            String   @id @default(cuid())
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  cycleNumber   Int
+  subject       String   @default("ALL") // "ALL" = mixed scope, else one of the canonical subjects
+  totalEligible Int      @default(0) // recomputed at session start against the CURRENT cumulative scope
+  seenCount     Int      @default(0) // distinct questions presented at least once in this cycle+scope
+  status        String   @default("ACTIVE") // ACTIVE | COMPLETED
+  startedAt     DateTime @default(now())
+  completedAt   DateTime?
+
+  @@unique([userId, subject, cycleNumber])
+  @@index([userId, status])
+}
+
+/// Scope-aware per-user-question cycle state (Correction #1): one row per
+/// (user, question, subject-scope). Seeing Q in the ALL cycle must NOT mark
+/// it seen in the subject cycle, and vice versa.
+model UserQuestionCycleState {
+  id              String         @id @default(cuid())
+  userId          String
+  user            User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  questionId      String
+  question        RecallQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  subject         String         // cycle scope: "ALL" or a canonical subject
+  cycleNumber     Int            @default(0) // last cycle (in this scope) the question was presented
+  lastCycleSeenAt DateTime? // when it was last presented in a cycle (oldest-in-cycle ordering)
+
+  @@unique([userId, questionId, subject])
+  @@index([userId, subject])
+  @@index([questionId])
 }
