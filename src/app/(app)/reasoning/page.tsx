@@ -4,7 +4,7 @@ import { getCurrentUser } from "@/lib/session";
 import { ReasoningQuiz } from "@/components/reasoning/reasoning-quiz";
 
 export const metadata = {
-  title: "Reasoning Practice · ExamMaster AI",
+  title: "Reasoning Practice · Examverse",
   description: "Unlimited procedurally-generated General Intelligence & Reasoning questions.",
 };
 

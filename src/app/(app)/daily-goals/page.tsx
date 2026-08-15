@@ -2,7 +2,7 @@ import { Metadata } from "next";
 import { DailyGoalsClient } from "./DailyGoalsClient";
 
 export const metadata: Metadata = {
-  title: "Daily Goals | ExamMaster AI",
+  title: "Daily Goals | Examverse",
   description: "Track your daily study progress for each subject.",
 };
 

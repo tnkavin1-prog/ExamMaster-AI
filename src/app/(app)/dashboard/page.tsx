@@ -27,7 +27,7 @@ export default async function DashboardPage() {
         <div>
           <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
             {greeting()},{" "}
-            <span className="text-gradient-animated">{user.name?.split(" ")[0] ?? "there"}</span> 👋
+            <span className="text-gradient-animated">{user.name?.split(" ")[0] ?? "there"}</span>
           </h1>
           <p className="text-muted-foreground">
             {user.targetExam

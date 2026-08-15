@@ -91,8 +91,8 @@ function LoginForm() {
 
             <div className="mt-4 rounded-lg bg-muted/60 p-3 text-xs text-muted-foreground">
               <p className="font-medium text-foreground">Demo accounts</p>
-              <p>Admin: admin@exammaster.ai / Admin@123</p>
-              <p>Student: student@exammaster.ai / Student@123</p>
+              <p>Admin: admin@examverse.com / Admin@123</p>
+              <p>Student: student@examverse.com / Student@123</p>
             </div>
 
             <p className="mt-6 text-center text-sm text-muted-foreground">

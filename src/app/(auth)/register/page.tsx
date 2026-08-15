@@ -49,7 +49,7 @@ export default function RegisterPage() {
       router.push("/login");
       return;
     }
-    toast.success("Account created! Welcome to ExamMaster AI.");
+    toast.success("Account created! Welcome to Examverse.");
     router.push("/dashboard");
     router.refresh();
   }

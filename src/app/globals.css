@@ -4,64 +4,64 @@
 
 @layer base {
   :root {
-    /* Light theme — kept refined for users who toggle to light */
-    --background: 240 30% 99%;
+    /* Light theme — warm paper-white with education teal accents */
+    --background: 174 50% 98%;
     --foreground: 224 47% 9%;
     --card: 0 0% 100%;
     --card-foreground: 224 47% 9%;
     --popover: 0 0% 100%;
     --popover-foreground: 224 47% 9%;
-    --primary: 240 6% 12%;          /* near-black accent for light mode */
-    --primary-foreground: 40 30% 97%;
-    --secondary: 240 20% 96%;
+    --primary: 176 70% 30%;         /* deep education teal */
+    --primary-foreground: 174 50% 98%;
+    --secondary: 176 40% 94%;
     --secondary-foreground: 222 47% 11%;
-    --muted: 240 20% 96%;
-    --muted-foreground: 215 14% 46%;
-    --accent: 240 8% 93%;
-    --accent-foreground: 240 6% 12%;
+    --muted: 176 30% 95%;
+    --muted-foreground: 215 18% 42%;
+    --accent: 176 45% 91%;
+    --accent-foreground: 176 70% 22%;
     --destructive: 0 84% 60%;
     --destructive-foreground: 210 40% 98%;
-    --border: 240 16% 90%;
-    --input: 240 16% 90%;
-    --ring: 240 6% 22%;
+    --border: 176 25% 88%;
+    --input: 176 25% 88%;
+    --ring: 176 70% 30%;
     --radius: 0.9rem;
 
-    /* Glass + ambient (light) — monochrome */
+    /* Glass + ambient (light) — soft teal/amber wash */
     --glass-bg: 255 255 255;
     --glass-opacity: 0.7;
     --glass-border: 255 255 255;
-    --glow-1: 240 8% 58%;
-    --glow-2: 40 18% 70%;
+    --glow-1: 176 60% 55%;
+    --glow-2: 38 90% 60%;
   }
 
   .dark {
-    /* Deep navy/black premium dark glass */
-    --background: 230 35% 5%;
+    /* Deep navy glass with a teal→violet brand glow */
+    --background: 228 33% 6%;
     --foreground: 213 31% 95%;
     --card: 229 28% 11%;
     --card-foreground: 213 31% 95%;
     --popover: 229 30% 9%;
     --popover-foreground: 213 31% 95%;
-    --primary: 40 30% 92%;          /* champagne near-white accent */
-    --primary-foreground: 230 35% 7%;
+    --primary: 172 62% 56%;         /* vivid teal — brand primary */
+    --primary-foreground: 228 40% 7%;
     --secondary: 229 22% 16%;
     --secondary-foreground: 213 31% 95%;
     --muted: 229 20% 15%;
-    --muted-foreground: 218 12% 60%;
-    --accent: 230 16% 20%;          /* neutral graphite hover */
-    --accent-foreground: 40 24% 92%;
-    --destructive: 0 70% 55%;
+    --muted-foreground: 215 20% 65%;
+    --accent: 229 24% 19%;
+    --accent-foreground: 213 31% 95%;
+    --destructive: 0 70% 58%;
     --destructive-foreground: 210 40% 98%;
-    --border: 230 18% 18%;
-    --input: 230 18% 18%;
-    --ring: 40 24% 84%;
+    --border: 230 20% 17%;
+    --input: 230 20% 17%;
+    --ring: 172 62% 56%;
 
-    /* Glass + ambient (dark) — monochrome moonlight */
-    --glass-bg: 20 22 30;
+    /* Glass + ambient (dark) — teal + violet aurora */
+    --glass-bg: 22 26 36;
     --glass-opacity: 0.55;
     --glass-border: 220 224 235;
-    --glow-1: 40 28% 88%;
-    --glow-2: 220 10% 66%;
+    --glow-1: 172 62% 56%;
+    --glow-2: 262 60% 60%;
   }
 }
 
@@ -157,16 +157,15 @@
     );
   }
 
-  /* Animated, panning silver-sheen text for hero moments */
+  /* Animated, panning brand gradient text for hero moments */
   .text-gradient-animated {
     @apply bg-clip-text text-transparent;
     background-image: linear-gradient(
       110deg,
-      hsl(var(--muted-foreground)),
-      hsl(var(--foreground)),
-      hsl(0 0% 100%),
-      hsl(var(--foreground)),
-      hsl(var(--muted-foreground))
+      hsl(172 62% 56%),
+      hsl(262 65% 70%),
+      hsl(38 92% 62%),
+      hsl(172 62% 56%)
     );
     background-size: 220% auto;
     animation: gradient-pan 6s linear infinite;

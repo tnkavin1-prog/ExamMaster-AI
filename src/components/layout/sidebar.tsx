@@ -20,6 +20,8 @@ import {
   X,
   CheckSquare,
   Languages,
+  Zap,
+  Repeat2,
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -38,10 +40,12 @@ export interface SidebarSubject {
 const MAIN_NAV: Array<{ href: string; label: string; icon: LucideIcon }> = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/daily-goals", label: "Daily Goals", icon: CheckSquare },
+  { href: "/cpri-ga", label: "CPRI GA", icon: Zap },
   { href: "/idioms", label: "Idioms", icon: Languages },
   { href: "/vocabulary", label: "Vocabulary", icon: BookMarked },
   { href: "/quiz", label: "Quizzes", icon: ListChecks },
   { href: "/reasoning", label: "Reasoning", icon: Brain },
+  { href: "/recall", label: "Recall", icon: Repeat2 },
   { href: "/revision", label: "Revision", icon: RotateCcw },
   { href: "/analytics", label: "Analytics", icon: BarChart3 },
   { href: "/achievements", label: "Achievements", icon: Award },
@@ -87,11 +91,11 @@ export function Sidebar({
             href="/dashboard"
             className={cn("flex items-center gap-2 font-semibold", collapsed && "lg:justify-center")}
           >
-            <span className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-white to-zinc-400 text-zinc-900 shadow-glow">
+            <span className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-teal-400 to-violet-500 text-white shadow-glow">
               <GraduationCap className="h-5 w-5" />
               <span className="absolute inset-0 rounded-xl ring-1 ring-inset ring-white/25" />
             </span>
-            {!collapsed && <span className="text-gradient text-[15px]">ExamMaster AI</span>}
+            {!collapsed && <span className="text-gradient text-[15px]">Examverse</span>}
           </Link>
           <Button
             variant="ghost"

@@ -46,10 +46,10 @@ export function DashboardTabs({
   subjects,
 }: DashboardTabsProps) {
   const stats = [
-    { label: "Day Streak", value: currentStreak, icon: Flame, tint: "text-orange-400", glow: "from-orange-500/20" },
-    { label: "Total XP", value: xp, icon: Trophy, tint: "text-amber-400", glow: "from-amber-500/20" },
-    { label: "Words Learned", value: wordCount, icon: BookMarked, tint: "text-emerald-400", glow: "from-emerald-500/20" },
-    { label: "Quizzes Done", value: attemptCount, icon: ListChecks, tint: "text-zinc-200", glow: "from-white/15" },
+    { label: "Day Streak", value: currentStreak, icon: Flame, tint: "text-orange-400", glow: "from-orange-500/25", chip: "from-orange-500/20 to-orange-500/5 ring-orange-500/25" },
+    { label: "Total XP", value: xp, icon: Trophy, tint: "text-amber-400", glow: "from-amber-500/25", chip: "from-amber-500/20 to-amber-500/5 ring-amber-500/25" },
+    { label: "Words Learned", value: wordCount, icon: BookMarked, tint: "text-emerald-400", glow: "from-emerald-500/25", chip: "from-emerald-500/20 to-emerald-500/5 ring-emerald-500/25" },
+    { label: "Quizzes Done", value: attemptCount, icon: ListChecks, tint: "text-sky-400", glow: "from-sky-500/25", chip: "from-sky-500/20 to-sky-500/5 ring-sky-500/25" },
   ];
 
   return (
@@ -95,7 +95,7 @@ export function DashboardTabs({
                 className={`pointer-events-none absolute -right-6 -top-6 h-24 w-24 rounded-full bg-gradient-to-br ${s.glow} to-transparent opacity-70 blur-2xl`}
               />
               <div className="relative flex items-center gap-3">
-                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-white/5 ring-1 ring-white/10">
+                <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ring-1 ${s.chip}`}>
                   <s.icon className={`h-6 w-6 ${s.tint}`} />
                 </span>
                 <div>
