@@ -1,4 +1,4 @@
-# ExamMaster AI
+# Examverse
 
 An AI-powered study platform for Indian competitive exam aspirants (SSC, RRB,
 Banking, Insurance, UPSC Foundation, State PSC, CGL, CHSL, MTS, Group exams).
@@ -50,8 +50,8 @@ Open http://localhost:3000.
 
 | Role  | Email                     | Password     |
 |-------|---------------------------|--------------|
-| Admin | admin@exammaster.ai       | Admin@123    |
-| User  | student@exammaster.ai     | Student@123  |
+| Admin | admin@examverse.com       | Admin@123    |
+| User  | student@examverse.com     | Student@123  |
 
 ### Enabling AI (optional but recommended)
 

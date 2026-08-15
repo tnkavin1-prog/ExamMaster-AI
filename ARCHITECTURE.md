@@ -1,4 +1,4 @@
-# ExamMaster AI — Architecture & Roadmap (Phase 1)
+# Examverse — Architecture & Roadmap (Phase 1)
 
 A production-ready study platform for Indian competitive exam aspirants
 (SSC, RRB, Banking, Insurance, UPSC Foundation, State PSC, CGL, CHSL, MTS, Group exams).

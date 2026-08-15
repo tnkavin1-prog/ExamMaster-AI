@@ -1,4 +1,4 @@
-# Project Dashboard — ExamMaster AI
+# Project Dashboard — Examverse
 
 ## Overall Progress: 8%
 

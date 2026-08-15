@@ -1,4 +1,4 @@
-# Master Progress — ExamMaster AI
+# Master Progress — Examverse
 
 ## Session 1 — 2026-07-22
 
@@ -25,7 +25,7 @@
 
 ### Project Summary
 
-**ExamMaster AI** is a Next.js 15 / TypeScript 5.7 / React 19 application for Indian competitive exam preparation. It features:
+**Examverse** is a Next.js 15 / TypeScript 5.7 / React 19 application for Indian competitive exam preparation. It features:
 
 1. **Notes System** — Upload PDF/DOCX/TXT, AI extracts facts
 2. **Vocabulary System** — SM-2 spaced repetition, flashcards, Tamil/Hindi

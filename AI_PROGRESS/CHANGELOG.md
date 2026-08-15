@@ -1,4 +1,4 @@
-# Changelog — ExamMaster AI
+# Changelog — Examverse
 
 ## [Phase 0] — 2026-07-22
 
