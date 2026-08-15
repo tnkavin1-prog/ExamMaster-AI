@@ -28,7 +28,7 @@ export async function GET() {
   return new NextResponse(JSON.stringify(payload, null, 2), {
     headers: {
       "Content-Type": "application/json",
-      "Content-Disposition": `attachment; filename="exammaster-export.json"`,
+      "Content-Disposition": `attachment; filename="examverse-export.json"`,
     },
   });
 }
