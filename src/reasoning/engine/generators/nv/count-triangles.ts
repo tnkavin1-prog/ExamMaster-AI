@@ -96,28 +96,29 @@ function generateScene(cfg: TriCfg): { scene: Scene; answer: number } {
       const nodes: SceneNode[] = [
         { kind: "polygon", points: [top, left, right], style: { stroke: "ink", strokeWidth: 2.5, fill: "none" } },
       ];
-      if (medianCount >= 1) {
-        const baseMid = pt(cx, H - 24);
-        nodes.push({ kind: "line", a: top, b: baseMid, style: { stroke: "ink", strokeWidth: 1.6 } });
-      }
-      if (medianCount >= 2) {
-        const leftMid = pt(cx - 40, (18 + H - 24) / 2);
-        const rightMid = pt(cx + 40, (18 + H - 24) / 2);
-        const apexLeft = pt(cx - 80, H - 24);
-        const apexRight = pt(cx + 80, H - 24);
-        nodes.push({ kind: "line", a: apexLeft, b: rightMid, style: { stroke: "ink", strokeWidth: 1.6 } });
-        nodes.push({ kind: "line", a: apexRight, b: leftMid, style: { stroke: "ink", strokeWidth: 1.6 } });
-      }
-      if (medianCount >= 3) {
-        // Already drawn: top→baseMid, left→rightMid, right→leftMid (all 3 medians)
-      }
-      if (medianCount >= 4) {
-        // 4th cevian from top to a point on the base, splitting it further
-        nodes.push({ kind: "line", a: top, b: pt(cx - 40, H - 24), style: { stroke: "ink", strokeWidth: 1.6 } });
-        nodes.push({ kind: "line", a: top, b: pt(cx + 40, H - 24), style: { stroke: "ink", strokeWidth: 1.6 } });
+            const baseY = H - 24;
+      const midY = (18 + baseY) / 2;
+      if (medianCount === 1) {
+        // 1 median (apex -> midpoint of base): splits the triangle into 2 regions.
+        nodes.push({ kind: "line", a: top, b: pt(cx, baseY), style: { stroke: "ink", strokeWidth: 1.6 } });
+      } else if (medianCount === 2) {
+        // 2 medians (apex + right vertex): they cross at the centroid -> exactly 4 triangles.
+        nodes.push({ kind: "line", a: top, b: pt(cx, baseY), style: { stroke: "ink", strokeWidth: 1.6 } });
+        nodes.push({ kind: "line", a: right, b: pt(cx - 40, midY), style: { stroke: "ink", strokeWidth: 1.6 } });
+      } else if (medianCount === 3) {
+        // All 3 medians -> 6 small triangles around the centroid.
+        nodes.push({ kind: "line", a: top, b: pt(cx, baseY), style: { stroke: "ink", strokeWidth: 1.6 } });
+        nodes.push({ kind: "line", a: left, b: pt(cx + 40, midY), style: { stroke: "ink", strokeWidth: 1.6 } });
+        nodes.push({ kind: "line", a: right, b: pt(cx - 40, midY), style: { stroke: "ink", strokeWidth: 1.6 } });
+      } else {
+        // 4 cevians from the apex to 4 evenly-spaced base points -> C(5,2) = 10 triangles.
+        for (let i = 1; i <= 4; i++) {
+          const x = (cx - 80) + (160 * i) / 5;
+          nodes.push({ kind: "line", a: top, b: pt(x, baseY), style: { stroke: "ink", strokeWidth: 1.6 } });
+        }
       }
       return {
-        scene: { width: W, height: H, nodes, label: `Triangle with ${medianCount} median${medianCount > 1 ? "s" : ""}` },
+        scene: { width: W, height: H, nodes, label: `Triangle with ${medianCount} cevian${medianCount > 1 ? "s" : ""}` },
         answer,
       };
     }
@@ -277,11 +278,12 @@ export const countTrianglesGenerator: Generator = {
     };
   },
 
-  predictDifficulty(params: Record<string, unknown>): number {
+    predictDifficulty(params: Record<string, unknown>): number {
     const p = params as { type: string; segments?: number; medianCount?: number };
     if (p.type === "quad-diagonals") return -0.5;
     if (p.type === "triangle-medians") return (p.medianCount ?? 1) * 0.2;
-    return -1.0 + 0.6 * (p.segments ?? 2);
+    // cevian-fan: segments can be 8 → -1 + 0.6*8 = 3.8 > 3 → clamp into [-3,3].
+    return Math.max(-3, Math.min(3, -1.0 + 0.6 * (p.segments ?? 2)));
   },
   diversityConfig: {
     extractLogicSignature: (params: Record<string, unknown>) => {

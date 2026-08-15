@@ -33,14 +33,14 @@ describe("non-verbal generators — universal contract", () => {
       });
 
       it("is deterministic and regenerable from the seed", async () => {
-        const opts = { diversity: false };
+        const opts = { diversity: false as const };
         const a = await generateQuestion(id, 123456, opts);
         const b = await regenerate(id, a.seed, opts);
         expect(JSON.stringify(a)).toBe(JSON.stringify(b));
       });
 
       it("grades authoritatively from the seed", async () => {
-        const opts = { diversity: false };
+        const opts = { diversity: false as const };
         const q = await generateQuestion(id, 55, opts);
         const result1 = await grade(id, q.seed, q.correctOptionId, opts);
         expect(result1.correct).toBe(true);

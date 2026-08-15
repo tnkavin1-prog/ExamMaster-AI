@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { isGeminiEnabled, generateJSON } from "@/lib/ai/gemini";
+import { generateRuleBasedQuiz } from "@/lib/ai/rule-engine";
 
 export const QUESTION_TYPES = [
   "MCQ",
@@ -56,6 +57,30 @@ Your MISSION: Create exactly ${count} multiple-choice questions from the study m
 Difficulty target: **${difficulty}** → ${diffGuide[difficulty]}.
 
 ═══════════════════════════════════════════════════════════════
+PART 0 — UNIQUENESS & VARIETY (CRITICAL — READ FIRST)
+═══════════════════════════════════════════════════════════════
+
+MANDATORY: Every quiz you generate MUST be completely different from any previous quiz. Think like a real exam committee — they NEVER repeat the same questions, angles, or patterns.
+
+FORBIDDEN PATTERNS (never do these):
+- ❌ Same question phrasing with different numbers
+- ❌ "Who is X?" followed by "Who is Y?" (same angle, different subject)
+- ❌ All questions being simple fact recall (Who/What/When)
+- ❌ Same type of distractors (e.g., all dates, all names)
+- ❌ Questions that can be answered by just reading the first/last word
+- ❌ Questions where options are obviously different categories (e.g., a name, a date, a place, a number)
+
+REQUIRED VARIETY STRATEGIES:
+1. **THINK FROM EVERY ANGLE** — For each fact, ask yourself: How would SSC ask this? How would TNPSC ask this? How would Banking exams ask this? Pick the LEAST obvious angle.
+2. **LAYER THE COMPLEXITY** — Mix simple recall with multi-hop reasoning. Don't just ask "What is X?" — ask "If X happened, what would be the consequence for Y?"
+3. **HIDE THE ANSWER IN PLAIN SIGHT** — The question should require understanding, not just scanning. Make students think, not just recognize.
+4. **USE NEGATIVE FRAMING** — "Which of the following is NOT..." forces careful reading. Use 2-3 such questions per quiz.
+5. **CONNECT DISTANT FACTS** — "Fact A happened in 2024. Fact B was announced by the same ministry. What links them?"
+6. **TEST UNDERSTANDING, NOT MEMORY** — "Why did X happen?" is better than "When did X happen?"
+7. **AVOID PREDICTABLE PATTERNS** — If you asked about a person first, don't ask about another person next. Alternate topics, angles, and complexity.
+8. **USE REAL EXAM TRAPS** — Include questions where the obvious answer is wrong. Make students eliminate options carefully.
+
+═══════════════════════════════════════════════════════════════
 PART A — QUESTION FRAMING STRATEGIES (use ALL of these)
 ═══════════════════════════════════════════════════════════════
 
@@ -104,6 +129,13 @@ Map each question to one of these engine types:
 - **CHRONOLOGY**: Ordering events, dates, sequences (covers strategies 8, 9)
 - **ASSERTION_REASON**: Assertion + Reason with 4-option truth table (covers strategy 7)
 - **FORMULA**: Apply a formula, calculate, or use numerical data (covers strategy 15)
+
+MIX RULES (strict — do not cluster similar types):
+- Never put 3+ questions of the same type consecutively
+- If you used FACT twice in a row, the next MUST be a different type
+- For 10 questions: aim for at least 4 different types
+- For 20 questions: aim for at least 6 different types
+- Rotate through: MCQ → CONCEPT → FACT → CHRONOLOGY → ASSERTION_REASON → MCQ (never repeat the same type twice in a row)
 
 Aim for this approximate mix (adjust based on material):
   MCQ ≈ 30%, FACT ≈ 25%, CONCEPT ≈ 15%, CHRONOLOGY ≈ 10%, ASSERTION_REASON ≈ 10%, VOCAB ≈ 5%, FORMULA ≈ 5%
@@ -154,6 +186,41 @@ PART F — HARD RULES (NEVER VIOLATE)
             (d) A is false but R is true
 9. For CHRONOLOGY type, provide clear ordering options like "I-III-II-IV", "II-I-IV-III", etc.
 10. Fill explanation, relatedConcept, and additionalFacts for EVERY question. No nulls for these three.
+11. UNIQUENESS: Each question must test a DIFFERENT aspect of the material. Never ask about the same fact twice in different words.
+12. NO CLUSTERS: Never have 3+ questions of the same type (FACT, MCQ, CONCEPT) in a row.
+13. THINK LIKE AN EXAMINER: For each fact, ask "What's the trickiest way to test this?" Then use that angle.
+14. SURFACE-LEVEL IS FORBIDDEN: Don't just test if students read the text — test if they UNDERSTOOD it.
+
+═══════════════════════════════════════════════════════════════
+PART G — EXAM-PERSPECTIVE THINKING (THE KEY TO VARIETY)
+═══════════════════════════════════════════════════════════════
+
+For EACH question, mentally simulate how different exam bodies would approach it:
+
+**SSC CGL perspective**: "How would SSC twist this fact?"
+- They love: first/largest/only/until/unless, awards, appointments, summits
+- They test: direct recall with tricky distractors (same category, off-by-one)
+
+**TNPSC perspective**: "How would TNPSC frame this for Tamil Nadu aspirants?"
+- They love: state-specific schemes, regional geography, Tamil Nadu in national context
+- They test: statement-based, match-the-following, assertion-reason
+
+**RRB perspective**: "How would RRB simplify this for non-graduates?"
+- They love: sports, awards, headquarters, rivers, dams, national parks
+- They test: straightforward recall, but with similar-sounding distractors
+
+**Banking perspective**: "How would IBPS/SBI test this in a PO exam?"
+- They love: economic data, RBI policies, GDP, fiscal terms
+- They test: numerical/data-based, cause-effect, application questions
+
+**UPSC perspective**: "How would UPSC make this conceptually deep?"
+- They love: constitutional provisions, international relations, policy analysis
+- They test: assertion-reason, multi-statement, analytical thinking
+
+FOR EACH QUESTION, ask:
+1. Which exam body would ask this exact question? (Pick the LEAST obvious one)
+2. What angle would they use that others wouldn't?
+3. How can I make the distractors match that exam's style?
 
 ═══════════════════════════════════════════════════════════════
 OUTPUT FORMAT — Return ONLY a JSON array. No prose, no markdown, no code fences.
@@ -227,74 +294,50 @@ function shuffle<T>(arr: T[]): T[] {
   return a;
 }
 
-/** Offline fallback: build simple fact/definition questions from the text. */
-function ruleBasedQuiz(text: string, count: number, difficulty: Difficulty): QuestionDraft[] {
-  const sentences = text
-    .replace(/\n+/g, " ")
-    .split(/(?<=[.!?])\s+/)
-    .map((s) => s.trim())
-    .filter((s) => s.length > 30 && s.length < 220);
-
-  // Collect "X is/was/means Y" definitions for fill-in questions.
-  const questions: QuestionDraft[] = [];
-  const defRe = /^(.{2,50}?)\s+(is|was|are|were|means|refers to)\s+(.{8,})$/i;
-
-  const subjects: string[] = [];
-  for (const s of sentences) {
-    const m = s.match(defRe);
-    if (m) subjects.push(m[1].trim());
-  }
-
-  for (const s of sentences) {
-    if (questions.length >= count) break;
-    const m = s.match(defRe);
-    if (!m) continue;
-    const subject = m[1].trim();
-    const predicate = `${m[2]} ${m[3]}`.trim();
-
-    // Distractors: other subjects from the text.
-    const others = shuffle(subjects.filter((x) => x !== subject)).slice(0, 3);
-    if (others.length < 3) continue;
-
-    const options = shuffle([subject, ...others]);
-    const correctIndex = options.indexOf(subject);
-
-    questions.push({
-      type: "FACT",
-      difficulty,
-      text: `Which of the following ${predicate}?`,
-      options,
-      correctIndex,
-      explanation: `According to your notes: "${s}"`,
-      relatedConcept: subject,
-      additionalFacts: null,
-      memoryTrick: null,
-      commonMistakes: null,
-    });
-  }
-
-  return questions;
-}
-
 /** Generate quiz questions from text. Uses Gemini when configured. */
 export async function generateQuiz(
   text: string,
   count: number,
   difficulty: Difficulty
 ): Promise<QuizGenResult> {
+  console.log(`[quiz] Generating ${count} questions (${difficulty}) | Gemini enabled: ${isGeminiEnabled()}`);
+  
   if (isGeminiEnabled()) {
-    const raw = await generateJSON<unknown>(buildPrompt(text, count, difficulty));
-    // Validate each question independently so one malformed entry (e.g. 3 or 5
-    // options) doesn't discard the whole batch. The schema already enforces
-    // exactly 4 options and a 0-3 correctIndex, so survivors are well-formed.
-    const rawArr = Array.isArray(raw) ? raw : [];
-    const questions: QuestionDraft[] = [];
-    for (const item of rawArr) {
-      if (questions.length >= count) break;
-      const parsed = geminiQuestionSchema.safeParse(item);
-      if (parsed.success) questions.push(normalize(parsed.data, difficulty));
+    try {
+      const raw = await generateJSON<unknown>(buildPrompt(text, count, difficulty));
+      if (raw === null) {
+        console.warn("[quiz] Gemini returned null, falling back to 5-tier rule engine");
+        return { mode: "rule-based", questions: generateRuleBasedQuiz(text, count, difficulty) };
+      }
+      
+      // Validate each question independently so one malformed entry (e.g. 3 or 5
+      // options) doesn't discard the whole batch. The schema already enforces
+      // exactly 4 options and a 0-3 correctIndex, so survivors are well-formed.
+      const rawArr = Array.isArray(raw) ? raw : [];
+      const questions: QuestionDraft[] = [];
+      let validationErrors = 0;
+      
+      for (const item of rawArr) {
+        if (questions.length >= count) break;
+        const parsed = geminiQuestionSchema.safeParse(item);
+        if (parsed.success) {
+          questions.push(normalize(parsed.data, difficulty));
+        } else {
+          validationErrors++;
+        }
+      }
+      
+      console.log(`[quiz] Gemini returned ${rawArr.length} items, ${questions.length} valid, ${validationErrors} validation errors`);
+      
+      if (questions.length > 0) {
+        return { mode: "gemini", questions };
+      } else {
+        console.warn("[quiz] No valid questions from Gemini, falling back to 5-tier rule engine");
+      }
+    } catch (err) {
+      console.error("[quiz] Gemini error, falling back to 5-tier rule engine:", err);
     }
-    if (questions.length > 0) return { mode: "gemini", questions };
   }
-  return { mode: "rule-based", questions: ruleBasedQuiz(text, count, difficulty) };
+  
+  return { mode: "rule-based", questions: generateRuleBasedQuiz(text, count, difficulty) };
 }

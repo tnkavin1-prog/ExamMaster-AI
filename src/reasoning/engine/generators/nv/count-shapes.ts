@@ -111,9 +111,11 @@ export const countSquaresGenerator: Generator = {
     };
   },
 
-  predictDifficulty(params: Record<string, unknown>): number {
+    predictDifficulty(params: Record<string, unknown>): number {
     const p = params as { n: number };
-    return -1.0 + 0.7 * p.n;
+    // Clamp into the calibrated [-3, 3] window (n can reach 7 → 3.9 otherwise,
+    // which trips DIFFICULTY_OUT_OF_RANGE in validate/invariants.ts).
+    return Math.max(-3, Math.min(3, -1.0 + 0.7 * p.n));
   },
   diversityConfig: {
     extractLogicSignature: (params: Record<string, unknown>) => {

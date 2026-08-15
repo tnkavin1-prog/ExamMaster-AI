@@ -14,6 +14,19 @@ const jsonGenerationConfig = {
   thinkingConfig: { thinkingBudget: 4096 },
 } as GenerationConfig & { thinkingConfig: { thinkingBudget: number } };
 
+/**
+ * Fast mode for high-volume verification calls: disables the model's
+ * thinking pass (thinkingBudget 0) and shrinks the output envelope, so each
+ * call returns in a fraction of the time of a full reasoning run. The
+ * downstream deterministic validation gate still guards the answers.
+ */
+const fastJsonGenerationConfig = {
+  responseMimeType: "application/json",
+  temperature: 0.1,
+  maxOutputTokens: 8192,
+  thinkingConfig: { thinkingBudget: 0 },
+} as GenerationConfig & { thinkingConfig: { thinkingBudget: number } };
+
 const apiKey = process.env.GEMINI_API_KEY?.trim();
 const modelName = process.env.GEMINI_MODEL?.trim() || "gemini-2.5-flash";
 
@@ -61,14 +74,21 @@ function isTransient(err: unknown): boolean {
 /**
  * Call Gemini with a prompt expecting JSON output and parse it.
  * Retries transient errors; returns null on failure so callers fall back.
+ * Pass `fast: true` to use the low-thinking-budget fast config (used by
+ * high-volume verification passes).
  */
-export async function generateJSON<T = unknown>(prompt: string, retries = 2, systemInstruction?: string): Promise<T | null> {
+export async function generateJSON<T = unknown>(
+  prompt: string,
+  retries = 2,
+  systemInstruction?: string,
+  fast = false,
+): Promise<T | null> {
   if (!isGeminiEnabled()) return null;
   for (let attempt = 0; attempt <= retries; attempt++) {
     try {
       const model = getClient().getGenerativeModel({
         model: modelName,
-        generationConfig: jsonGenerationConfig,
+        generationConfig: fast ? fastJsonGenerationConfig : jsonGenerationConfig,
         systemInstruction,
       });
       const result = await model.generateContent(prompt);

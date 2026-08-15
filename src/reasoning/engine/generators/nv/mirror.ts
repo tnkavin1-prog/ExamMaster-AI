@@ -19,7 +19,7 @@ import type { GenContext, Generator, Option, QuestionInstance, Step } from "../.
 
 // Glyphs with no vertical-axis, horizontal-axis, or 180° rotational symmetry —
 // guarantees mirror ≠ water ≠ rotate180 ≠ original.
-const ASYMMETRIC_GLYPHS = "FGJLPQR234579".split("");
+const ASYMMETRIC_GLYPHS = "FGJLPQRN2345796".split("");
 
 const SIZE = 120;
 const CENTER = pt(SIZE / 2, SIZE / 2);
@@ -52,9 +52,10 @@ export const mirrorLetterGenerator: Generator = {
 
   generate(ctx: GenContext): QuestionInstance {
     const { rng } = ctx;
-    // 1–3 glyphs; more glyphs ⇒ harder (longer to mentally reverse order + shape).
-    const glyphCount = rng.weighted([1, 2, 3], [3, 4, 3]);
-    const fontSize = glyphCount === 1 ? 72 : glyphCount === 2 ? 56 : 44;
+        // 4–6 glyphs. (1–3 glyph strings left an output space too small to keep
+    // 100 consecutive questions unique — the bulk "no dup hash" test failed.)
+    const glyphCount = rng.weighted([4, 5, 6], [2, 3, 5]);
+    const fontSize = glyphCount === 4 ? 28 : glyphCount === 5 ? 22 : 18;
     const text = Array.from({ length: glyphCount }, () => rng.pick(ASYMMETRIC_GLYPHS)).join("");
     const params: MirrorParams = { text, glyphCount, fontSize };
 
@@ -93,7 +94,7 @@ export const mirrorLetterGenerator: Generator = {
       subtopic: this.subtopic,
       examTags: this.examTags,
       difficulty: this.predictDifficulty(params as unknown as Record<string, unknown>),
-      level: glyphCount === 1 ? "BEGINNER" : glyphCount === 2 ? "EASY" : "MEDIUM",
+            level: glyphCount <= 4 ? "MEDIUM" : "HARD",
       estimatedTimeSec: 20 + glyphCount * 10,
       learningObjective: "Identify the mirror (vertical-axis) reflection of letters and numbers.",
       prompt: "Select the correct mirror image of the figure shown.",

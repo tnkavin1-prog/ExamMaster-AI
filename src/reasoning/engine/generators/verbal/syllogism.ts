@@ -321,8 +321,9 @@ export const syllogismGenerator: Generator = {
       alternativeMethod:
         "Use the rules of syllogism: from two universal affirmatives ('All') you may chain a universal; any 'Some'/'No' premise restricts what can be concluded. Cross-check by the Venn-diagram disproof method.",
       logicSignature: this.diversityConfig?.extractLogicSignature(params) ?? "",
-      structuralHash: structuralHash({
+            structuralHash: structuralHash({
         g: this.id,
+        names,
         premises,
         conclusions: [concI, concII],
         validI,
