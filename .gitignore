@@ -33,3 +33,18 @@ yarn-error.log*
 .vscode/
 *.tsbuildinfo
 next-env.d.ts
+
+# --- benchmark / agent artifacts (never commit) ---
+# secret key material
+.webui_secret_key
+# agent runtime state / prompt dumps
+.opencode/
+OPENCODE
+# runtime logs
+*.log
+vbs_error.log
+engine-check.log
+dev-server.log
+server.log
+# generated data snapshots (regenerable via seed scripts)
+# NOTE: prisma/cpri-data/ is intentionally tracked — seed-cpri.ts imports it directly
