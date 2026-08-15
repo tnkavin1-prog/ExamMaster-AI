@@ -1,13 +1,15 @@
 @echo off
-title ExamMaster AI Server
+title Examverse Production Server
 cd /d "%~dp0"
-echo Starting ExamMaster AI...
+echo ========================================================
+echo               Examverse Production Server
+echo ========================================================
 echo.
-echo Checking dependencies...
-call npm install
+echo Website URL: http://localhost:3000
 echo.
-echo Once it says "Ready", open your browser to:  http://localhost:3000
-echo Keep this window open while using the site. Close it to stop.
+:loop
+"C:\Program Files\nodejs\node.exe" server.js
 echo.
-call npm run dev
-pause
+echo [!] Server process exited. Restarting in 3 seconds...
+timeout /t 3 /nobreak >nul
+goto loop

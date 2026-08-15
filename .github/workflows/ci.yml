@@ -1,0 +1,32 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "20", cache: "npm" }
+      - run: npm ci
+      - run: npm run build --if-present
+
+      - name: Unit tests (quick)
+        run: npx vitest run --exclude='**/bench/**' --exclude='**/bulk.test.ts'
+
+      - name: Validation tests
+        run: npx vitest run src/reasoning/engine/validate/validate.test.ts 2>&1 | tail -20
+
+      - name: Benchmark — validation latency
+        run: npx vitest run src/reasoning/engine/bench/bench.test.ts -t "validation" 2>&1 | tail -10
+
+      - name: Benchmark — generation latency
+        run: npx vitest run src/reasoning/engine/bench/bench.test.ts -t "latency" 2>&1 | tail -10
+
+      - name: Benchmark — diversity
+        run: npx vitest run src/reasoning/engine/bench/bench.test.ts -t "diversity" 2>&1 | tail -10

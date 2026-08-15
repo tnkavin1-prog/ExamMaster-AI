@@ -10,7 +10,7 @@ export default defineConfig({
   test: {
     // The engine is pure & isomorphic — Node environment is enough (no DOM).
     environment: "node",
-    include: ["src/reasoning/**/*.test.ts"],
+    include: ["src/**/*.test.ts"],
     globals: true,
   },
 });
