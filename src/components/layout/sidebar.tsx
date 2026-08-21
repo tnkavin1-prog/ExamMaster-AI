@@ -20,6 +20,7 @@ import {
   X,
   CheckSquare,
   Languages,
+  ListTodo,
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -38,6 +39,7 @@ export interface SidebarSubject {
 const MAIN_NAV: Array<{ href: string; label: string; icon: LucideIcon }> = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/daily-goals", label: "Daily Goals", icon: CheckSquare },
+  { href: "/todo", label: "To-Do List", icon: ListTodo },
   { href: "/idioms", label: "Idioms", icon: Languages },
   { href: "/vocabulary", label: "Vocabulary", icon: BookMarked },
   { href: "/quiz", label: "Quizzes", icon: ListChecks },
