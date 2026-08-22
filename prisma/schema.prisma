@@ -68,6 +68,7 @@ model User {
   reasoningAttempts  ReasoningAttempt[]
   reasoningAbilities ReasoningAbility[]
   dailySubjectProgress DailySubjectProgress[]
+  todoItems        TodoItem[]
 }
 
 model Account {
@@ -128,6 +129,7 @@ model Subject {
   questions       Question[]
   revisionSessions RevisionSession[]
   dailyProgress    DailySubjectProgress[]
+  todoItems        TodoItem[]
 }
 
 model Note {
@@ -501,4 +503,30 @@ model DailySubjectProgress {
 
   @@unique([userId, subjectId, date])
   @@index([userId, date])
+}
+
+// ----------------------------------------------------------------------------
+// TO-DO LIST
+// ----------------------------------------------------------------------------
+
+model TodoItem {
+  id          String   @id @default(cuid())
+  userId      String
+  title       String
+  description String?
+  completed   Boolean  @default(false)
+  priority    String   @default("MEDIUM") // LOW | MEDIUM | HIGH
+  dueDate     DateTime?
+  category    String?  // e.g., "STUDY", "REVISION", "QUIZ", "PERSONAL"
+  subjectId   String?  // optional link to a subject
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user    User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subject Subject? @relation(fields: [subjectId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([completed])
+  @@index([dueDate])
 }
